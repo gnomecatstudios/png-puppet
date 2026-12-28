@@ -160,8 +160,8 @@ export class Puppet {
   }
 }
 
-export function live(on) {
-  const es = new EventSource('/api/events');
+export function live(on, query = '') {
+  const es = new EventSource('/api/events' + query);
   es.onmessage = m => on(JSON.parse(m.data));
   es.onerror = () => on({ type: 'offline' });
 }

@@ -1,12 +1,13 @@
 import { HEADS, Puppet, TRIGGERS, activeAvatar, api, hasPictures } from '/puppet.js';
+import { Sender, listen } from '/rtc.js';
 import { FaceLandmarker, FilesetResolver } from '/lib/vision_bundle.mjs';
 
 const $ = id => document.getElementById(id);
 const puppet = new Puppet($('puppet')), video = $('cam');
 let config, version = 0, pin = '', marker, running = false, face = { on: false }, base = null, wantBase = false;
-let audio, analyser, stream, lock;
+let audio, analyser, micStream, stream, lock, mode = '', facing = 'environment', camOn = false, micOn = false, confirmUntil = 0;
 
-const prefs = { source: 'mouth', gate: 35, sens: 100, turn: 16, showcam: true, back: false };
+const prefs = { source: 'mouth', gate: 35, sens: 100, turn: 16, showcam: true, sendmic: false, back: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('prefs') || '{}')); } catch {}
 // Each camera sees you from its own angle, so each keeps its own normal face.
 const faceKey = () => prefs.back ? 'face-back' : 'face';
@@ -14,7 +15,7 @@ function loadBase() { base = null; try { base = JSON.parse(localStorage.getItem(
 loadBase();
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-function message(text, button) { $('msg').hidden = !text; $('msgtext').textContent = text || ''; $('start').hidden = !button; if (button) $('start').textContent = button; }
+function message(text, button) { $('msg').hidden = !text; $('msgtext').textContent = text || ''; $('start').hidden = $('sendonly').hidden = !button; if (button) $('start').textContent = button; }
 function status(on, text) { $('status').classList.toggle('on', on); $('status').textContent = text; }
 
 async function loadState() {
@@ -93,34 +94,101 @@ function micLevel() {
 }
 
 /* ---------- camera ---------- */
+const VIDEO = {
+  track: { width: { ideal: 640 }, height: { ideal: 480 } }, // plenty for tracking, easy on the battery
+  trackSend: { width: { ideal: 1280 }, height: { ideal: 720 } },
+  send: { width: { ideal: 1920 }, height: { ideal: 1080 } },
+};
+async function openCamera() {
+  stream?.getTracks().forEach(t => t.stop());
+  const size = mode === 'send' ? VIDEO.send : camOn ? VIDEO.trackSend : VIDEO.track;
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode === 'send' ? facing : prefs.back ? 'environment' : 'user', ...size, frameRate: { ideal: 30 } } });
+  video.classList.toggle('back', mode === 'track' && prefs.back); steady = 0;
+  video.srcObject = stream; await video.play();
+  if (camOn) sender.set('cam', stream.getVideoTracks()[0]);
+}
 async function start() {
+  if (mode === 'send') return startSending();
+  mode = 'track';
   try {
     message('Loading face tracking…');
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser blocked the camera. Open the page in Safari or Chrome.');
-    stream?.getTracks().forEach(t => t.stop());
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: prefs.back ? 'environment' : 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
-    video.srcObject = stream; await video.play();
+    await openCamera();
     if (!marker) {
       const files = await FilesetResolver.forVisionTasks('/lib');
       const make = delegate => FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: '/lib/face_landmarker.task', delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
       marker = await make('GPU').catch(() => make('CPU'));
     }
     if (prefs.source !== 'mouth') await startMic().catch(() => {});
-    video.classList.toggle('back', prefs.back); steady = 0;
-    message(''); video.hidden = !prefs.showcam;
+    message(''); video.hidden = !prefs.showcam; $('send').hidden = false;
+    if (prefs.sendmic && !micOn) await toggleMic();
     awake();
     if (!running) { running = true; requestAnimationFrame(loop); }
-  } catch (e) {
+  } catch (e) { cameraFailed(e); }
+}
+// Camera only: no face tracking, full picture, either camera. For a second phone.
+async function startSending() {
+  if (mode !== 'send') camOn = true;
+  mode = 'send'; document.body.classList.add('sendmode');
+  try {
+    message('Starting the camera…');
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser blocked the camera. Open the page in Safari or Chrome.');
+    await openCamera();
+    message(''); video.hidden = false; $('send').hidden = false;
+    awake(); showSending(); status(true, 'Connected to your PC');
+  } catch (e) { cameraFailed(e); }
+}
+function cameraFailed(e) {
     message(e.name === 'NotAllowedError' ? 'Camera access was turned down. Allow it in the browser settings for this page, then try again.' : e.message, 'Try again');
-  }
 }
 async function startMic() {
   if (analyser) return;
   const m = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false } });
+  micStream = m; micTrack().onended = () => { stopMic(); if (micOn) restartMic(); };
   audio = new AudioContext(); await audio.resume();
   analyser = audio.createAnalyser(); analyser.fftSize = 1024;
   audio.createMediaStreamSource(m).connect(analyser);
 }
+const micTrack = () => micStream?.getAudioTracks()[0];
+function stopMic() { micStream?.getTracks().forEach(t => t.stop()); audio?.close(); micStream = audio = analyser = null; }
+async function restartMic() {
+  try { await startMic(); await sender.set('mic', micTrack()); }
+  catch { micOn = false; await sender.set('mic', null); }
+}
+
+/* ---------- sending sound and video to OBS ---------- */
+const sender = new Sender(showSending);
+function showSending(note) {
+  for (const [id, name, on] of [['sendmic', 'Microphone', micOn], ['sendcam', 'Camera', camOn]]) {
+    $(id).textContent = `${name} ${on ? 'live' : 'off'}`; $(id).setAttribute('aria-pressed', String(on));
+  }
+  $('sendnote').textContent = note || (mode === 'track' && camOn ? 'Your real face is being sent to OBS.' : '');
+}
+async function toggleMic() {
+  const on = !micOn;
+  if (on) try { await startMic(); } catch { return showSending('Microphone access was turned down. Allow it in the browser settings for this page.'); }
+  micOn = on;
+  await sender.set('mic', on ? micTrack() : null);
+  if (!on && (prefs.source === 'mouth' || mode === 'send')) stopMic();
+}
+async function toggleCam() {
+  // While tracking, this camera sees the person's real face, so ask twice.
+  if (!camOn && mode === 'track' && Date.now() > confirmUntil) {
+    confirmUntil = Date.now() + 5000;
+    return showSending('This shows your real face in OBS. Tap Camera again to send it.');
+  }
+  confirmUntil = 0; camOn = !camOn;
+  const track = stream.getVideoTracks()[0];
+  if (mode === 'track') await track.applyConstraints({ ...(camOn ? VIDEO.trackSend : VIDEO.track), frameRate: { ideal: 30 } }).catch(() => {});
+  await sender.set('cam', camOn ? track : null);
+}
+$('sendmic').onclick = async () => { await toggleMic(); if (mode === 'track') { prefs.sendmic = micOn; keep('prefs', prefs); } };
+$('sendcam').onclick = toggleCam;
+$('flip').onclick = async () => {
+  facing = facing === 'user' ? 'environment' : 'user';
+  try { await openCamera(); } catch (e) { cameraFailed(e); }
+};
+$('sendonly').onclick = startSending;
 async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch {} }
 
 let lastFrame = -1, seen = 0, steady = 0;
@@ -144,7 +212,7 @@ function loop(now) {
 
 /* ---------- sending to the PC ---------- */
 // One request at a time, always with the newest face, so slow Wi-Fi never builds up a delay.
-async function sender() {
+async function sendFaces() {
   let last = '', lastAt = 0;
   for (;;) {
     await new Promise(r => setTimeout(r, 30));
@@ -175,14 +243,14 @@ $('neutral').onclick = async () => {
   wantBase = true; $('neutral').textContent = 'Saved'; await wait(1200);
   $('neutral').textContent = 'Set my normal face'; counting = false;
 };
-const flipText = () => { $('flip').textContent = prefs.back ? 'Use front camera' : 'Use back camera'; };
+const flipText = () => { $('trackflip').textContent = prefs.back ? 'Use front camera' : 'Use back camera'; };
 flipText();
-$('flip').onclick = async () => {
+$('trackflip').onclick = async () => {
   prefs.back = !prefs.back; keep('prefs', prefs); wantBase = false; loadBase(); flipText();
   if (!running) return;
-  $('flip').disabled = true;
+  $('trackflip').disabled = true;
   await start();
-  $('flip').disabled = false;
+  $('trackflip').disabled = false;
 };
 for (const k of ['source', 'gate', 'sens', 'turn', 'showcam']) {
   const el = $(k), check = el.type === 'checkbox';
@@ -190,13 +258,15 @@ for (const k of ['source', 'gate', 'sens', 'turn', 'showcam']) {
   el.oninput = () => {
     prefs[k] = check ? el.checked : k === 'source' ? el.value : +el.value; keep('prefs', prefs);
     video.hidden = !running || !prefs.showcam; $('micset').hidden = prefs.source === 'mouth';
+    if (k === 'source' && prefs.source === 'mouth' && !micOn) stopMic();
     if (k === 'source' && prefs.source !== 'mouth') startMic().catch(() => status(false, 'Microphone access was turned down'));
   };
 }
 $('micset').hidden = prefs.source === 'mouth';
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !running) return;
+  if (document.hidden || !stream) return;
   awake(); audio?.resume();
+  if (micOn && micTrack()?.readyState !== 'live') { stopMic(); restartMic(); }
   if (stream.getVideoTracks()[0].readyState === 'ended') start(); else video.play().catch(() => {});
 });
 
@@ -206,7 +276,12 @@ try {
   await loadState();
   status(false, 'Paired with your PC');
   message('Prop the phone up facing you and look at the screen with a relaxed face.', 'Start camera');
-  sender();
+  sendFaces();
+  listen('send', m => {
+    if (m.type === 'hello') { sender.hello(m.sources); if (mode === 'send') status(true, 'Connected to your PC'); }
+    else if (m.type === 'signal') sender.signal(m.from, m.data).catch(() => {});
+    else if (m.type === 'offline' && mode === 'send') status(false, 'Lost the PC, retrying…');
+  });
 } catch (e) {
   message(e.status === 401 ? 'Scan the QR code on your PC to connect.' : 'Could not reach your PC. Check that PNG Puppet is running, then reload.');
 }

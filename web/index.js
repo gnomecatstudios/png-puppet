@@ -225,14 +225,60 @@ function render() {
     h('p', { className: 'hint' }, 'Several pictures in one spot play as an animation. Click a picture or layer and press Delete to remove it. Ctrl+Z undoes.'));
 }
 
+/* ---------- updates ---------- */
+let updating = false;
+function updates(current) {
+  const say = t => { $('updatetext').textContent = t; };
+  say(`You have version ${current}.`);
+  const busy = on => { updating = on; for (const id of ['update', 'check', 'fromfile']) $(id).disabled = on; };
+  const check = async quiet => {
+    if (!quiet) say('Checking…');
+    try {
+      const { update } = await api('/api/update');
+      $('update').hidden = !update;
+      if (update) { $('update').textContent = `Update to ${update.version}`; $('update').title = update.notes; say(`Version ${update.version} is ready. You have ${current}.`); }
+      else if (!quiet) say(`No newer version has been published. You have ${current}.`);
+    } catch (e) { if (!quiet) say(e.message); }
+  };
+  const install = async (path, body, text) => {
+    busy(true); $('updates').open = true; say(text);
+    try {
+      await saving;
+      const { version } = await api(path, 'POST', body);
+      say(`Starting version ${version}…`);
+      await new Promise(r => setTimeout(r, 1500));
+      for (const end = Date.now() + 30000; ;) {
+        if (await api('/api/hello').then(() => true, () => false)) return location.reload();
+        if (Date.now() > end) throw new Error('The new version did not start by itself. Open PNG Puppet again.');
+        await new Promise(r => setTimeout(r, 500));
+      }
+    } catch (e) { busy(false); say(e.message); }
+  };
+  $('check').onclick = () => check(false);
+  $('update').onclick = () => install('/api/update', undefined, 'Downloading the update…');
+  $('fromfile').onclick = () => {
+    const i = h('input', { type: 'file', accept: '.zip,.exe', onchange: () => i.files.length && install('/api/update/file', i.files[0], 'Installing…') });
+    i.click();
+  };
+  check(true);
+}
+
 /* ---------- phone connection ---------- */
+function media(sources) {
+  const on = [['mic', 'microphone'], ['cam', 'camera']].filter(([k]) => sources.some(s => s.kind === k)).map(([, t]) => t);
+  $('live').hidden = !on.length; $('live').textContent = `Phone ${on.join(' and ')} live`;
+}
 function phone(on) { $('status').textContent = on ? 'Phone connected' : 'Phone not connected'; $('status').classList.toggle('on', on); if (!on) puppet.setFace({ on: false }); }
 async function connect() {
   const info = await api('/api/info').catch(() => null);
   if (!info) { $('back').hidden = false; document.body.classList.add('remote'); return; } // opened on the phone
   $('connect').hidden = false;
-  $('stageurl').textContent = info.stage;
-  $('copy').onclick = async () => { await navigator.clipboard.writeText(info.stage); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
+  for (const row of document.querySelectorAll('.copy')) {
+    const [code, btn] = row.children;
+    code.textContent = info.home + code.textContent;
+    btn.onclick = async () => { await navigator.clipboard.writeText(code.textContent); btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
+  }
+  updates(info.version);
   const draw = ip => {
     const q = qrcode(0, 'M');
     q.addData(`https://${ip}:${info.port}/phone#${info.key}`); q.make();
@@ -247,11 +293,12 @@ async function connect() {
 try {
   await load(); await connect();
   live(m => {
-    if (m.type === 'hello') { phone(m.phone); if (m.version !== version) saving.then(() => m.version > version && load()); }
+    if (m.type === 'hello') { phone(m.phone); media(m.sources); if (m.version !== version) saving.then(() => m.version > version && load()); }
     else if (m.type === 'state') saving.then(() => { if (m.version > version) { undo = []; load(); } });
     else if (m.type === 'pin') { if (pin !== m.id) { pin = m.id; render(); } }
     else if (m.type === 'face') { puppet.setFace(m.face); if (!$('status').classList.contains('on')) phone(true); }
     else if (m.type === 'phone') phone(m.on);
-    else if (m.type === 'offline') { phone(false); $('status').textContent = 'PNG Puppet is not running'; }
+    else if (m.type === 'media') media(m.sources);
+    else if (m.type === 'offline') { phone(false); media([]); $('status').textContent = updating ? 'Updating…' : 'PNG Puppet is not running'; }
   });
 } catch (e) { document.querySelector('main').textContent = e.status === 401 ? 'Scan the QR code on your PC first.' : 'Could not load: ' + e.message; }

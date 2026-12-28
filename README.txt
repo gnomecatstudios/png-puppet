@@ -1,0 +1,34 @@
+PNG PUPPET 1.2.0
+
+Start:  double-click PNG Puppet.exe and leave its window open.
+        If Windows asks about network access, allow it on Private networks.
+Phone:  same Wi-Fi, scan the QR code, accept the certificate warning, Start camera.
+Stop:   close the PNG Puppet window.
+
+OBS: add a Browser source for each of these you want.
+  PNGtuber          http://localhost:8787/stage    1000 x 1000
+  Phone camera      http://localhost:8787/camera   1920 x 1080, below the PNGtuber
+  Phone microphone  http://localhost:8787/mic      tick "Control audio via OBS"
+Then turn on Microphone or Camera under "Send to OBS" on the phone.
+To track your face with the sharper back camera, tap "Use back camera".
+A second phone can film your desk: scan the same QR code and choose
+"Use this phone as a camera only".
+
+Updating
+  From version 1.0: close the old PNG Puppet window, then start this one.
+  From 1.1.0 on: open Updates on the PNG Puppet page. "Check for updates" looks
+  online, "Install from a file" takes a PNG Puppet zip or exe you already have.
+  Pictures and settings carry over either way. They are kept in %APPDATA%\PNGPuppet
+
+Privacy: nothing is recorded, and sound and video never go to the internet.
+They leave the phone only while Microphone or Camera says "live", and then go
+straight to this PC over your own network. Otherwise the phone sends only the
+tracking results (talking, blinking, winking, expression, head position).
+The only thing PNG Puppet contacts online is GitHub, to look for updates.
+
+Rebuild from the source folder (needs Go):  go build -o "PNG Puppet.exe" .
+To publish an update: raise appVersion in update.go, build, and attach a zip
+holding PNG Puppet.exe to a GitHub release tagged like v1.2.0. The repository
+address is updateAPI in update.go.
+
+Uses MediaPipe Tasks (Apache 2.0) and qrcode-generator (MIT).

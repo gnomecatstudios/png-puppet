@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PNG Puppet</title><link rel="stylesheet" href="/puppet.css"><link rel="stylesheet" href="/app.css">
-<header><h1>PNG Puppet</h1><span id="status" class="status">Phone not connected</span><a id="back" href="/phone" hidden>Back to camera</a></header>
+<header><h1>PNG Puppet</h1><span id="status" class="status">Phone not connected</span><span id="live" class="status on" hidden></span><button id="update" class="main" hidden></button><a id="back" href="/phone" hidden>Back to camera</a></header>
 <main>
   <aside>
     <section id="connect" hidden>
@@ -15,9 +15,19 @@
       <details><summary>Phone can't open the page?</summary>
         <p>If Windows asked about network access, choose <b>Allow</b>. If you missed it, open “Allow an app through Windows Firewall” and tick PNG Puppet for Private networks. Guest Wi-Fi often blocks phones from reaching PCs.</p></details>
       <details><summary>Set up OBS</summary>
-        <p>Add a <b>Browser</b> source with this address, 1000 wide and 1000 high. The background is transparent.</p>
-        <div class="copy"><code id="stageurl"></code><button id="copy">Copy</button></div>
+        <p>In OBS, add a <b>Browser</b> source for each of these you want.</p>
+        <h3>PNGtuber</h3><p>1000 wide, 1000 high. The background is transparent.</p>
+        <div class="copy"><code>/stage</code><button>Copy</button></div>
+        <h3>Phone camera</h3><p>1920 wide, 1080 high. Put it below the PNGtuber in the source list to use it as the background.</p>
+        <div class="copy"><code>/camera</code><button>Copy</button></div>
+        <h3>Phone microphone</h3><p>Any size. Tick <b>Control audio via OBS</b> so it gets its own volume in the mixer.</p>
+        <div class="copy"><code>/mic</code><button>Copy</button></div>
+        <p>Then turn on Microphone or Camera under “Send to OBS” on the phone. To film your desk while your face is tracked, scan the QR code with a second phone and choose “Use this phone as a camera only”.</p>
         <p>Start PNG Puppet before OBS. If the source is blank, refresh it in its properties.</p></details>
+      <details id="updates"><summary>Updates</summary>
+        <p id="updatetext" role="status"></p>
+        <div class="row"><button id="check">Check for updates</button><button id="fromfile">Install from a file</button></div>
+        <p>Updating keeps your pictures and settings. The PNG Puppet window closes and a new one opens.</p></details>
     </section>
   </aside>
   <div id="editor"></div>

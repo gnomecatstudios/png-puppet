@@ -74,11 +74,19 @@ type app struct {
 	pin      string
 	lastFace time.Time
 	phoneOn  bool
-	subs     map[chan []byte]bool
+	subs     map[*sub]bool
+	sources  []source
+	rev      int
+
+	updating sync.Mutex
 }
 
 func main() {
 	log.SetFlags(0)
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		fmt.Println(buildMark)
+		return
+	}
 	if err := run(); err != nil {
 		fmt.Println("\nPNG Puppet could not start:", err)
 		fmt.Println("Press Enter to close.")
@@ -89,7 +97,10 @@ func main() {
 
 func run() error {
 	home := "http://localhost:" + localPort
-	if alreadyRunning(home) {
+	updated := len(os.Args) > 1 && os.Args[1] == "--updated"
+	if updated {
+		useWindow()
+	} else if alreadyRunning(home) {
 		fmt.Println("PNG Puppet is already running. Opening its page.")
 		openBrowser(home)
 		return nil
@@ -107,7 +118,7 @@ func run() error {
 		return err
 	}
 
-	a := &app{dir: dir, version: 1, subs: map[chan []byte]bool{}}
+	a := &app{dir: dir, version: 1, subs: map[*sub]bool{}, sources: []source{}}
 	if err := a.load(); err != nil {
 		return err
 	}
@@ -116,11 +127,11 @@ func run() error {
 		return err
 	}
 
-	local, err := net.Listen("tcp", "127.0.0.1:"+localPort)
+	local, err := listen("127.0.0.1:"+localPort, updated)
 	if err != nil {
 		return fmt.Errorf("port %s is in use by another program (%w)", localPort, err)
 	}
-	lan, err := net.Listen("tcp", ":"+phonePort)
+	lan, err := listen(":"+phonePort, updated)
 	if err != nil {
 		return fmt.Errorf("port %s is in use by another program (%w)", phonePort, err)
 	}
@@ -141,15 +152,31 @@ func run() error {
 	}()
 	go a.watchPhone()
 
-	fmt.Println("PNG Puppet is running.")
+	go removeOld()
+
+	fmt.Println("PNG Puppet " + appVersion + " is running.")
 	fmt.Println()
 	fmt.Println("  Control page:       ", home)
 	fmt.Println("  OBS browser source: ", home+"/stage")
+	fmt.Println("  OBS phone camera:   ", home+"/camera")
+	fmt.Println("  OBS phone mic:      ", home+"/mic")
 	fmt.Println("  Your pictures:      ", dir)
 	fmt.Println()
 	fmt.Println("Leave this window open while you stream. Close it to stop.")
-	openBrowser(home)
+	if !updated { // after an update the page that asked for it reloads itself
+		openBrowser(home)
+	}
 	return <-errs
+}
+
+// listen opens a port. After an update the old copy needs a moment to close.
+func listen(addr string, wait bool) (net.Listener, error) {
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		l, err := net.Listen("tcp", addr)
+		if err == nil || !wait || time.Now().After(end) {
+			return l, err
+		}
+	}
 }
 
 /* ---------- storage ---------- */
@@ -214,9 +241,15 @@ func (a *app) sweep() {
 
 func (a *app) send(v any) { // a.mu held
 	b, _ := json.Marshal(v)
-	for c := range a.subs {
+	m, _ := v.(map[string]any)
+	isFace := m["type"] == "face"
+	for s := range a.subs {
+		// Faces come 30 times a second, so they never fill the space other messages need.
+		if isFace && (s.role != "" || len(s.ch) > 16) {
+			continue
+		}
 		select {
-		case c <- b:
+		case s.ch <- b:
 		default: // slow page: skip this one, another follows
 		}
 	}
@@ -239,7 +272,9 @@ var imageID = regexp.MustCompile(`^[0-9a-f]{64}\.(png|gif|webp|jpg)$`)
 
 func (a *app) routes() http.Handler {
 	m := http.NewServeMux()
-	m.HandleFunc("GET /api/hello", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, map[string]string{"app": "pngpuppet"}) })
+	m.HandleFunc("GET /api/hello", func(w http.ResponseWriter, r *http.Request) {
+		reply(w, 200, map[string]string{"app": "pngpuppet", "version": appVersion})
+	})
 	m.HandleFunc("GET /api/info", a.info)
 	m.HandleFunc("POST /api/pair", a.pair)
 	m.HandleFunc("GET /api/state", a.getState)
@@ -249,6 +284,11 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("POST /api/pin", a.setPin)
 	m.HandleFunc("POST /api/face", a.setFace)
 	m.HandleFunc("GET /api/events", a.events)
+	m.HandleFunc("POST /api/media", a.setMedia)
+	m.HandleFunc("POST /api/signal", a.signal)
+	m.HandleFunc("GET /api/update", pcOnly(a.checkUpdate))
+	m.HandleFunc("POST /api/update", pcOnly(a.installLatest))
+	m.HandleFunc("POST /api/update/file", pcOnly(a.installFile))
 	m.HandleFunc("GET /", static)
 	return m
 }
@@ -271,7 +311,7 @@ func (a *app) info(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, 200, map[string]any{
 		"ips": lanIPs(), "port": phonePort, "key": a.key,
-		"stage": "http://localhost:" + localPort + "/stage",
+		"home": "http://localhost:" + localPort, "version": appVersion,
 	})
 }
 
@@ -398,12 +438,26 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
-	c := make(chan []byte, 16)
+	q := r.URL.Query()
+	c := &sub{ch: make(chan []byte, 64), role: q.Get("role")}
+	if id := q.Get("id"); pageID.MatchString(id) {
+		c.id = id
+	}
 	a.mu.Lock()
+	if old := a.subByID(c.id); old != nil {
+		old.id = "" // the same page reconnected
+	}
 	a.subs[c] = true
-	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn})
+	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources})
 	a.mu.Unlock()
-	defer func() { a.mu.Lock(); delete(a.subs, c); a.mu.Unlock() }()
+	defer func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		delete(a.subs, c)
+		if c.id != "" && a.dropSource(c.id, "") {
+			a.sendSources()
+		}
+	}()
 	fmt.Fprintf(w, "retry: 1000\ndata: %s\n\n", first)
 	fl.Flush()
 	beat := time.NewTicker(10 * time.Second)
@@ -412,7 +466,7 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
-		case b := <-c:
+		case b := <-c.ch:
 			fmt.Fprintf(w, "data: %s\n\n", b)
 		case <-beat.C:
 			io.WriteString(w, ": ok\n\n")
@@ -426,7 +480,7 @@ func static(w http.ResponseWriter, r *http.Request) {
 	switch p {
 	case "":
 		p = "index.html"
-	case "phone", "stage":
+	case "phone", "stage", "camera", "mic":
 		p += ".html"
 	}
 	ct := mime.TypeByExtension(path.Ext(p))
