@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PNG Puppet</title><link rel="stylesheet" href="/puppet.css"><link rel="stylesheet" href="/app.css">
+<header><h1>PNG Puppet</h1><span id="status" class="status">Phone not connected</span><a id="back" href="/phone" hidden>Back to camera</a></header>
+<main>
+  <aside>
+    <section id="connect" hidden>
+      <h2>Connect your phone</h2>
+      <div id="qr" role="img" aria-label="QR code that opens the phone page"></div>
+      <ol>
+        <li>Put the phone on the same Wi-Fi as this PC.</li>
+        <li>Scan the code with the phone's camera.</li>
+        <li>The phone will warn that the page isn't private. That's expected, because this PC made its own certificate. On iPhone, tap <b>Show Details</b>, then <b>visit this website</b>.</li>
+      </ol>
+      <label id="ipwrap" class="field" hidden>PC address in the code<select id="ip"></select></label>
+      <details><summary>Phone can't open the page?</summary>
+        <p>If Windows asked about network access, choose <b>Allow</b>. If you missed it, open “Allow an app through Windows Firewall” and tick PNG Puppet for Private networks. Guest Wi-Fi often blocks phones from reaching PCs.</p></details>
+      <details><summary>Set up OBS</summary>
+        <p>Add a <b>Browser</b> source with this address, 1000 wide and 1000 high. The background is transparent.</p>
+        <div class="copy"><code id="stageurl"></code><button id="copy">Copy</button></div>
+        <p>Start PNG Puppet before OBS. If the source is blank, refresh it in its properties.</p></details>
+    </section>
+  </aside>
+  <div id="editor"></div>
+</main>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/index.js"></script></html>

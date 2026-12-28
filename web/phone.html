@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PNG Puppet camera</title><link rel="stylesheet" href="/puppet.css"><link rel="stylesheet" href="/app.css">
+<body class="phone">
+<header><span id="status" class="status">Not connected</span><a href="/">Edit</a></header>
+<div id="view"><div id="puppet"></div><video id="cam" playsinline muted hidden></video>
+  <div id="msg"><p id="msgtext">Connecting to your PC…</p><button id="start" class="main" hidden>Start camera</button></div></div>
+<div class="panel">
+  <span id="seen" class="seen">Not tracking yet</span>
+  <div id="chips" class="chips"></div>
+  <div class="pair"><button id="flip">Use back camera</button><button id="neutral">Set my normal face</button></div>
+  <details><summary>Tracking settings</summary><div class="set">
+    <label class="field">Talking comes from<select id="source"><option value="mouth">My mouth moving</option><option value="mic">My microphone</option><option value="either">Either one</option></select></label>
+    <div id="micset" class="field" hidden><span>Microphone level</span><div class="meter"><i id="level"></i></div>
+      <label class="field">Starts talking at<input id="gate" type="range" min="5" max="95"></label></div>
+    <label class="field">Expression sensitivity<input id="sens" type="range" min="50" max="180"></label>
+    <label class="field">Head movement needed (left is less)<input id="turn" type="range" min="7" max="35"></label>
+    <label class="check"><input id="showcam" type="checkbox">Show my camera here</label>
+  </div></details>
+</div>
+<script type="module" src="/phone.js"></script></body></html>
