@@ -44,4 +44,4 @@ MediaPipe Tasks (Apache 2.0, see `licenses/`) qrcode-generator (MIT) and go-webv
 
 ## Publish an update
 
-Raise `appVersion` in `update.go`, build, and attach a zip holding `PNG Puppet.exe` to a GitHub release tagged like `v1.2.0`. The updater can only see releases while the repository is public.
+Raise `appVersion` in `update.go`, push, and publish a GitHub release tagged with the same number, like `v1.4.0`. GitHub then builds the zip and attaches it within a few minutes (see `.github/workflows/release.yml`). The updater can only see releases while the repository is public.
