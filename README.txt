@@ -1,4 +1,4 @@
-PNG PUPPET 1.4.1
+PNG PUPPET 1.4.2
 
 Start:  double-click PNG Puppet.exe and leave its window open.
         If Windows asks about network access, allow it on Private networks.
@@ -7,10 +7,10 @@ Stop:   close the PNG Puppet window.
 
 OBS: add a Browser source for each of these you want.
   PNGtuber          http://localhost:8787/stage    1000 x 1000
-  Stream overlay    http://localhost:8787/overlay  1920 x 1080, use instead of PNGtuber
+  Stream overlay    http://localhost:8787/overlay  400 x 400, use instead of PNGtuber
   Phone camera      http://localhost:8787/camera   1920 x 1080, below the PNGtuber
   Phone microphone  http://localhost:8787/mic      tick "Control audio via OBS"
-The stream overlay is your PNGtuber in a corner of the screen. Add text, a frame
+The stream overlay is your PNGtuber in a small square. Add text, a frame
 or a name tag under "Stream overlay" on the PNG Puppet page.
 For the phone sources, turn on Microphone or Camera under "Send to OBS" on the phone.
 To track your face with the sharper back camera, tap "Use back camera".

@@ -26,11 +26,11 @@ go build -o "PNG Puppet.exe" .
 | Source | Address | Size |
 | --- | --- | --- |
 | PNGtuber | `http://localhost:8787/stage` | 1000 x 1000 |
-| Stream overlay | `http://localhost:8787/overlay` | 1920 x 1080 |
+| Stream overlay | `http://localhost:8787/overlay` | 400 x 400 |
 | Phone camera | `http://localhost:8787/camera` | 1920 x 1080 |
 | Phone microphone | `http://localhost:8787/mic` | any, tick "Control audio via OBS" |
 
-The stream overlay is your PNGtuber in a corner of the screen, with optional text, frame and name tag. Set it up under **Stream overlay** on the control page, and use it instead of the PNGtuber source.
+The stream overlay is your PNGtuber in a small square, with optional text, frame and name tag. Set it up under **Stream overlay** on the control page, and use it instead of the PNGtuber source.
 
 For the last two, turn on Microphone or Camera under **Send to OBS** on the phone.
 

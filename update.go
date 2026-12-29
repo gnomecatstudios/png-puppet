@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const appVersion = "1.4.1"
+const appVersion = "1.4.2"
 
 // buildMark sits inside the program file, so an update can be recognised (and
 // its version read) without running it.

@@ -205,12 +205,10 @@ function render() {
   const choice = (key, opts) => h('select', { onchange: e => setO(key, e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: o[key] === v }, t)));
   overlayForm.replaceChildren(
     field('Name tag', h('input', { value: o.name, maxLength: 40, placeholder: 'No name tag', onchange: e => setO('name', e.target.value.trim()) })),
-    field('Text', h('textarea', { value: o.text, maxLength: 200, rows: 2, placeholder: 'No text', onchange: e => setO('text', e.target.value.trim()) })),
+    field('Text', h('textarea', { value: o.text, maxLength: 100, rows: 2, placeholder: 'No text', onchange: e => setO('text', e.target.value.trim()) })),
     field('Frame', choice('frame', [['none', 'None'], ['line', 'Outline only'], ['card', 'Dark card']])),
-    field('Side', choice('side', [['left', 'Left'], ['right', 'Right']])),
     field('Color', h('input', { type: 'color', value: o.color, onchange: e => setO('color', e.target.value) })),
-    field('Size', h('input', { type: 'range', min: 20, max: 80, value: o.size, onchange: e => setO('size', +e.target.value) })),
-    h('p', { className: 'hint' }, 'Add it in OBS as a Browser source, 1920 wide and 1080 high. The address is under “Set up OBS”. It already has your PNGtuber in it, so hide the separate PNGtuber source.'));
+    h('p', { className: 'hint' }, 'Add it in OBS as a Browser source, 400 wide and 400 high, then drag it where you want it. The address is under “Set up OBS”. It already has your PNGtuber in it, so hide the separate PNGtuber source.'));
 
   if (empty) {
     list.replaceChildren(droppable(h('div', { className: 'start' }, h('h2', {}, 'Add your PNGtuber'),
