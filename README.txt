@@ -36,8 +36,9 @@ The only thing PNG Puppet contacts online is GitHub, to look for updates.
 The floating window uses Microsoft's WebView2, which may contact Microsoft itself.
 
 Rebuild from the source folder (needs Go):  go build -o "PNG Puppet.exe" .
-To publish an update: raise appVersion in update.go, build, and attach a zip
-holding PNG Puppet.exe to a GitHub release tagged like v1.2.0. The repository
+To publish an update: raise appVersion in update.go, push, and publish a GitHub
+release tagged with the same number, like v1.4.0. GitHub builds and attaches the
+zip by itself. The repository
 address is updateAPI in update.go.
 
 Uses MediaPipe Tasks (Apache 2.0) qrcode-generator (MIT) and go-webview2 (MIT).
