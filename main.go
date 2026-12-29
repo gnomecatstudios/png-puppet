@@ -79,12 +79,20 @@ type app struct {
 	rev      int
 
 	updating sync.Mutex
+
+	floating sync.Mutex
+	float    floatState
+	floatIn  io.WriteCloser // nil while the floating window is closed
 }
 
 func main() {
 	log.SetFlags(0)
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println(buildMark)
+		return
+	}
+	if len(os.Args) == 4 && os.Args[1] == "--float" {
+		runFloat(os.Args[2], os.Args[3] == "true")
 		return
 	}
 	if err := run(); err != nil {
@@ -119,6 +127,7 @@ func run() error {
 	}
 
 	a := &app{dir: dir, version: 1, subs: map[*sub]bool{}, sources: []source{}}
+	a.float.Through = readPlace(dir).Through
 	if err := a.load(); err != nil {
 		return err
 	}
@@ -289,6 +298,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /api/update", pcOnly(a.checkUpdate))
 	m.HandleFunc("POST /api/update", pcOnly(a.installLatest))
 	m.HandleFunc("POST /api/update/file", pcOnly(a.installFile))
+	m.HandleFunc("POST /api/float", pcOnly(a.setFloat))
 	m.HandleFunc("GET /", static)
 	return m
 }
@@ -312,6 +322,7 @@ func (a *app) info(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]any{
 		"ips": lanIPs(), "port": phonePort, "key": a.key,
 		"home": "http://localhost:" + localPort, "version": appVersion,
+		"canFloat": canFloat,
 	})
 }
 
@@ -448,7 +459,7 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 		old.id = "" // the same page reconnected
 	}
 	a.subs[c] = true
-	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources})
+	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources, "float": a.float})
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
@@ -480,7 +491,7 @@ func static(w http.ResponseWriter, r *http.Request) {
 	switch p {
 	case "":
 		p = "index.html"
-	case "phone", "stage", "camera", "mic":
+	case "phone", "stage", "camera", "mic", "float":
 		p += ".html"
 	}
 	ct := mime.TypeByExtension(path.Ext(p))

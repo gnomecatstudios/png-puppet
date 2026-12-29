@@ -24,7 +24,7 @@ input[type=checkbox],input[type=range]{accent-color:var(--accent)}
 .preview{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px}
 .box{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:repeating-conic-gradient(#322d40 0 25%,#2b2737 0 50%) 0 0/28px 28px}
 .box .puppet{inset:8% 9% 0}
-.side{display:grid;gap:10px;align-content:start}.side h2:not(:first-child){margin-top:8px}.motion{display:grid;gap:7px}.check{display:flex;gap:8px;align-items:center}
+.side{display:grid;gap:10px;align-content:start}.side h2:not(:first-child){margin-top:8px}.motion{display:grid;gap:7px}.float{display:grid;gap:10px;margin-top:8px}.check{display:flex;gap:8px;align-items:center}
 .list{display:grid;gap:14px}
 .expr{background:var(--panel);border-radius:10px;padding:14px;display:grid;gap:12px;outline:2px solid transparent;outline-offset:-2px}.expr.sel{outline-color:var(--accent)}
 .head{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}.head>input{font-weight:600;flex:0 1 180px}.when{display:flex;gap:8px;align-items:center;color:var(--dim)}.when select{color:var(--text)}

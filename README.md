@@ -6,6 +6,7 @@ PNG Puppet turns any set of PNG pictures into a PNGtuber that follows your face.
 - Layers show by face (smile, raised eyebrows, wink...) and by head position (center, turned, up, down, tilted).
 - Works with the phone's front or back camera, over your own Wi-Fi. Pair by scanning a QR code.
 - Can send the phone's microphone and camera to OBS, but only while you turn them on. Otherwise only tracking results leave the phone.
+- Can float above your other apps in a see-through window (Windows only).
 - Updates itself from GitHub releases or from a zip you already have.
 
 ## Build
@@ -30,11 +31,13 @@ go build -o "PNG Puppet.exe" .
 
 For the last two, turn on Microphone or Camera under **Send to OBS** on the phone.
 
+To keep the PNGtuber in sight while you work or play, press **Open floating window** under **Always on top** on the control page. Drag it to move it and scroll on it to resize it. **Let clicks go through it** makes it ignore the mouse. It needs the Microsoft Edge WebView2 Runtime, which Windows 11 includes. Games in exclusive full screen cover it, so use borderless or windowed mode.
+
 Pictures and settings are kept in `%APPDATA%\PNGPuppet`.
 
 ## Included libraries
 
-MediaPipe Tasks (Apache 2.0, see `licenses/`) and qrcode-generator (MIT).
+MediaPipe Tasks (Apache 2.0, see `licenses/`) qrcode-generator (MIT) and go-webview2 (MIT, see `licenses/`).
 
 ## Publish an update
 

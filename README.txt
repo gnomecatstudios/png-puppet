@@ -14,6 +14,11 @@ To track your face with the sharper back camera, tap "Use back camera".
 A second phone can film your desk: scan the same QR code and choose
 "Use this phone as a camera only".
 
+Always on top: press "Open floating window" on the PNG Puppet page to see only
+your PNGtuber above your other apps. Drag to move, scroll to resize. "Let clicks
+go through it" makes it ignore the mouse. Needs the Microsoft Edge WebView2
+Runtime (part of Windows 11). Use games in borderless or windowed mode.
+
 Updating
   From version 1.0: close the old PNG Puppet window, then start this one.
   From 1.1.0 on: open Updates on the PNG Puppet page. "Check for updates" looks
@@ -25,10 +30,11 @@ They leave the phone only while Microphone or Camera says "live", and then go
 straight to this PC over your own network. Otherwise the phone sends only the
 tracking results (talking, blinking, winking, expression, head position).
 The only thing PNG Puppet contacts online is GitHub, to look for updates.
+The floating window uses Microsoft's WebView2, which may contact Microsoft itself.
 
 Rebuild from the source folder (needs Go):  go build -o "PNG Puppet.exe" .
 To publish an update: raise appVersion in update.go, build, and attach a zip
 holding PNG Puppet.exe to a GitHub release tagged like v1.2.0. The repository
 address is updateAPI in update.go.
 
-Uses MediaPipe Tasks (Apache 2.0) and qrcode-generator (MIT).
+Uses MediaPipe Tasks (Apache 2.0) qrcode-generator (MIT) and go-webview2 (MIT).

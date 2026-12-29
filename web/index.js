@@ -25,9 +25,10 @@ const hold = (key, text, on = true) => h('button', {
 const pretend = (key, label, opts) => h('select', { 'aria-label': label, onchange: e => { puppet.test[key] = e.target.value; } },
   h('option', { value: '' }, label + '…'), opts.map(([v, t]) => h('option', { value: v }, t)));
 const bar = h('div', { className: 'bar' }), motion = h('div', { className: 'motion' }), list = h('div', { className: 'list' }), pins = h('div', { className: 'chips' });
+const floater = h('div', { className: 'float', hidden: true });
 $('editor').append(bar, h('div', { className: 'preview' }, box,
   h('div', { className: 'side' }, h('h2', {}, 'Try it'), h('div', { className: 'row' }, hold('talk', 'Hold to talk'), hold('blink', 'Hold to blink'), hold('wink', 'Wink left', 'left'), hold('wink', 'Wink right', 'right'), pretend('trig', 'Pretend face', TRIGGERS.filter(([t]) => t !== 'any' && t !== 'manual')), pretend('head', 'Pretend head position', HEADS)),
-    h('h2', {}, 'Keep showing'), pins, h('h2', {}, 'Movement'), motion)), list);
+    h('h2', {}, 'Keep showing'), pins, h('h2', {}, 'Movement'), motion, floater)), list);
 
 /* ---------- saving + undo ---------- */
 function toast(text, withUndo) {
@@ -263,6 +264,22 @@ function updates(current) {
   check(true);
 }
 
+/* ---------- floating window ---------- */
+let float = { on: false, through: false };
+function drawFloat(busy) {
+  const set = next => attempt(async () => {
+    drawFloat(true);
+    try { float = await api('/api/float', 'POST', next); } finally { drawFloat(); }
+  });
+  floater.replaceChildren(h('h2', {}, 'Always on top'),
+    h('div', { className: 'row' }, h('button', { disabled: !!busy, 'aria-pressed': String(float.on), onclick: () => set({ on: !float.on, through: float.through }) },
+      busy ? 'One moment…' : float.on ? 'Close floating window' : 'Open floating window')),
+    h('label', { className: 'check' }, h('input', { type: 'checkbox', disabled: !!busy, checked: float.through, onchange: e => {
+      if (float.on) set({ on: true, through: e.target.checked }); else float.through = e.target.checked;
+    } }), 'Let clicks go through it'),
+    h('p', { className: 'hint' }, float.on && float.through ? 'Untick this to move or resize it.' : 'Shows only your PNGtuber, above your other apps. Drag it to move it, scroll on it to resize it.'));
+}
+
 /* ---------- phone connection ---------- */
 function media(sources) {
   const on = [['mic', 'microphone'], ['cam', 'camera']].filter(([k]) => sources.some(s => s.kind === k)).map(([, t]) => t);
@@ -279,6 +296,7 @@ async function connect() {
     btn.onclick = async () => { await navigator.clipboard.writeText(code.textContent); btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
   }
   updates(info.version);
+  floater.hidden = !info.canFloat; drawFloat();
   const draw = ip => {
     const q = qrcode(0, 'M');
     q.addData(`https://${ip}:${info.port}/phone#${info.key}`); q.make();
@@ -293,11 +311,12 @@ async function connect() {
 try {
   await load(); await connect();
   live(m => {
-    if (m.type === 'hello') { phone(m.phone); media(m.sources); if (m.version !== version) saving.then(() => m.version > version && load()); }
+    if (m.type === 'hello') { phone(m.phone); media(m.sources); float = m.float; drawFloat(); if (m.version !== version) saving.then(() => m.version > version && load()); }
     else if (m.type === 'state') saving.then(() => { if (m.version > version) { undo = []; load(); } });
     else if (m.type === 'pin') { if (pin !== m.id) { pin = m.id; render(); } }
     else if (m.type === 'face') { puppet.setFace(m.face); if (!$('status').classList.contains('on')) phone(true); }
     else if (m.type === 'phone') phone(m.on);
+    else if (m.type === 'float') { float = m.float; drawFloat(); }
     else if (m.type === 'media') media(m.sources);
     else if (m.type === 'offline') { phone(false); media([]); $('status').textContent = updating ? 'Updating…' : 'PNG Puppet is not running'; }
   });
