@@ -21,7 +21,7 @@ export const newAvatar = name => ({
 export const newConfig = () => { const a = newAvatar('My PNGtuber'); return { avatars: [a], active: a.id }; };
 export const activeAvatar = c => c && (c.avatars.find(a => a.id === c.active) || c.avatars[0]);
 // Settings of the stream overlay, with a value for everything.
-export const overlayOf = c => ({ name: activeAvatar(c)?.name || '', text: '', color: '#ffb35c', frame: 'card', side: 'right', size: 45, ...c.overlay });
+export const overlayOf = c => ({ name: '', text: '', color: '#ffb35c', frame: 'none', side: 'right', size: 45, ...c.overlay });
 export const hasPictures = e => SLOTS.some(([s]) => e.slots[s].length);
 
 export async function api(path, method = 'GET', body) {

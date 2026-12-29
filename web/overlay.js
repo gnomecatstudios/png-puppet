@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 document.addEventListener('config', e => {
   if (!e.detail) return; // nothing saved yet
   const o = overlayOf(e.detail), b = document.body;
-  b.className = `${o.side === 'left' ? 'left' : 'right'} ${o.frame}`;
+  b.className = `${o.side === 'left' ? 'left' : 'right'} ${o.frame}${o.name ? '' : ' noname'}`;
   const color = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#ffb35c';
   const [r, g, bl] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
   b.style.setProperty('--color', color);

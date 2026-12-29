@@ -8,6 +8,8 @@ p{margin:0;overflow-wrap:anywhere}
 .line #frame{border:.7vh solid var(--color)}
 .card #frame{border:.7vh solid var(--color);background:#1c1924d9}
 #stage{position:absolute;inset:8% 9% .7vh}
+/* With nothing around it, the PNGtuber stands on the bottom edge. */
+.none.noname #me{bottom:0}.none.noname #stage{bottom:0}
 #name{position:absolute;z-index:1;left:50%;bottom:0;transform:translate(-50%,50%);width:max-content;max-width:100%;padding:.7vh 2.4vh;border-radius:1.4vh;background:var(--color);color:var(--ink);text-align:center}
 #text{position:absolute;bottom:4.4vh;max-width:calc(100vw - var(--size)*1vh - 12vh);padding:1.4vh 2.6vh;border-radius:1.6vh;background:#1c1924d9;color:#f0edf6;white-space:pre-line}
 .left #text{left:calc(var(--size)*1vh + 8vh);border-left:.7vh solid var(--color)}
