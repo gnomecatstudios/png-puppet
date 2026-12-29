@@ -1,0 +1,14 @@
+/* Everything is sized from the page height, so it looks the same at any 16:9 size. */
+*{box-sizing:border-box}[hidden],p:empty{display:none!important}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:600 3.4vh/1.25 "Segoe UI",system-ui,sans-serif}
+p{margin:0;overflow-wrap:anywhere}
+#me{position:absolute;bottom:7vh;width:calc(var(--size)*1vh);height:calc(var(--size)*1vh)}
+.left #me{left:4vh}.right #me{right:4vh}
+#frame{position:absolute;inset:0;border-radius:3vh}
+.line #frame{border:.7vh solid var(--color)}
+.card #frame{border:.7vh solid var(--color);background:#1c1924d9}
+#stage{position:absolute;inset:8% 9% .7vh}
+#name{position:absolute;z-index:1;left:50%;bottom:0;transform:translate(-50%,50%);width:max-content;max-width:100%;padding:.7vh 2.4vh;border-radius:1.4vh;background:var(--color);color:var(--ink);text-align:center}
+#text{position:absolute;bottom:4.4vh;max-width:calc(100vw - var(--size)*1vh - 12vh);padding:1.4vh 2.6vh;border-radius:1.6vh;background:#1c1924d9;color:#f0edf6;white-space:pre-line}
+.left #text{left:calc(var(--size)*1vh + 8vh);border-left:.7vh solid var(--color)}
+.right #text{right:calc(var(--size)*1vh + 8vh);border-right:.7vh solid var(--color)}

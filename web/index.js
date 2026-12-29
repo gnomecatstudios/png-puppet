@@ -1,4 +1,4 @@
-import { HEADS, Puppet, SLOTS, TRIGGERS, activeAvatar, api, emptySlots, hasPictures, live, newAvatar, newConfig, newLayer } from '/puppet.js';
+import { HEADS, Puppet, SLOTS, TRIGGERS, activeAvatar, api, emptySlots, hasPictures, live, newAvatar, newConfig, newLayer, overlayOf } from '/puppet.js';
 import { sortFiles } from '/sort.js';
 import { qrcode } from '/lib/qrcode.mjs';
 
@@ -25,10 +25,15 @@ const hold = (key, text, on = true) => h('button', {
 const pretend = (key, label, opts) => h('select', { 'aria-label': label, onchange: e => { puppet.test[key] = e.target.value; } },
   h('option', { value: '' }, label + '…'), opts.map(([v, t]) => h('option', { value: v }, t)));
 const bar = h('div', { className: 'bar' }), motion = h('div', { className: 'motion' }), list = h('div', { className: 'list' }), pins = h('div', { className: 'chips' });
+const overlayForm = h('div', { className: 'overlayform' });
+const overlay = h('details', { className: 'overlay', ontoggle: () => { // the preview only runs while it is open
+  if (!overlay.open) overlay.querySelector('iframe')?.remove();
+  else if (!overlay.querySelector('iframe')) overlay.lastChild.prepend(h('iframe', { src: '/overlay', title: 'Stream overlay preview' }));
+} }, h('summary', {}, 'Stream overlay'), h('div', { className: 'overlaybody' }, overlayForm));
 const floater = h('div', { className: 'float', hidden: true });
 $('editor').append(bar, h('div', { className: 'preview' }, box,
   h('div', { className: 'side' }, h('h2', {}, 'Try it'), h('div', { className: 'row' }, hold('talk', 'Hold to talk'), hold('blink', 'Hold to blink'), hold('wink', 'Wink left', 'left'), hold('wink', 'Wink right', 'right'), pretend('trig', 'Pretend face', TRIGGERS.filter(([t]) => t !== 'any' && t !== 'manual')), pretend('head', 'Pretend head position', HEADS)),
-    h('h2', {}, 'Keep showing'), pins, h('h2', {}, 'Movement'), motion, floater)), list);
+    h('h2', {}, 'Keep showing'), pins, h('h2', {}, 'Movement'), motion, floater)), overlay, list);
 
 /* ---------- saving + undo ---------- */
 function toast(text, withUndo) {
@@ -193,6 +198,19 @@ function render() {
   motion.replaceChildren(check('follow', 'Follow my head'), check('bounce', 'Bounce when talking'), check('breathe', 'Breathe'),
     h('label', { className: 'field' }, 'Frames per second, for spots with several pictures',
       h('input', { type: 'number', min: 1, max: 30, value: a.fps, onchange: e => change(() => { a.fps = Math.min(30, Math.max(1, +e.target.value || 6)); }) })));
+
+  overlay.hidden = empty;
+  const o = overlayOf(config), setO = (key, value) => change(() => { config.overlay = { ...config.overlay, [key]: value }; });
+  const field = (text, el) => h('label', { className: 'field' }, text, el);
+  const choice = (key, opts) => h('select', { onchange: e => setO(key, e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: o[key] === v }, t)));
+  overlayForm.replaceChildren(
+    field('Name tag', h('input', { value: o.name, maxLength: 40, placeholder: 'No name tag', onchange: e => setO('name', e.target.value.trim()) })),
+    field('Text', h('textarea', { value: o.text, maxLength: 200, rows: 2, placeholder: 'No text', onchange: e => setO('text', e.target.value.trim()) })),
+    field('Frame', choice('frame', [['card', 'Dark card'], ['line', 'Outline only'], ['none', 'None']])),
+    field('Side', choice('side', [['left', 'Left'], ['right', 'Right']])),
+    field('Color', h('input', { type: 'color', value: o.color, onchange: e => setO('color', e.target.value) })),
+    field('Size', h('input', { type: 'range', min: 20, max: 80, value: o.size, onchange: e => setO('size', +e.target.value) })),
+    h('p', { className: 'hint' }, 'Add it in OBS as a Browser source, 1920 wide and 1080 high. The address is under “Set up OBS”. It already has your PNGtuber in it, so hide the separate PNGtuber source.'));
 
   if (empty) {
     list.replaceChildren(droppable(h('div', { className: 'start' }, h('h2', {}, 'Add your PNGtuber'),

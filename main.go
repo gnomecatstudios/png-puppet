@@ -167,6 +167,7 @@ func run() error {
 	fmt.Println()
 	fmt.Println("  Control page:       ", home)
 	fmt.Println("  OBS browser source: ", home+"/stage")
+	fmt.Println("  OBS stream overlay: ", home+"/overlay")
 	fmt.Println("  OBS phone camera:   ", home+"/camera")
 	fmt.Println("  OBS phone mic:      ", home+"/mic")
 	fmt.Println("  Your pictures:      ", dir)
@@ -491,7 +492,7 @@ func static(w http.ResponseWriter, r *http.Request) {
 	switch p {
 	case "":
 		p = "index.html"
-	case "phone", "stage", "camera", "mic", "float":
+	case "phone", "stage", "camera", "mic", "float", "overlay":
 		p += ".html"
 	}
 	ct := mime.TypeByExtension(path.Ext(p))
