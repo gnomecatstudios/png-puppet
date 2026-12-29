@@ -33,7 +33,7 @@ jobs:
             echo "::error::The release is tagged $TAG but update.go says $version. Tag it v$version, or raise appVersion first."
             exit 1
           fi
-          echo "ZIP=PNG-Puppet-$version.zip" >> "$GITHUB_ENV"
+          echo "ASSET=PNG-Puppet-$version.zip" >> "$GITHUB_ENV"
       - run: go test ./...
       - name: Build the zip
         env:
@@ -44,8 +44,8 @@ jobs:
           mkdir -p out
           go build -trimpath -o "out/PNG Puppet.exe" .
           cp -r README.txt licenses out/
-          cd out && zip -r "../$ZIP" .
+          cd out && zip -r "../$ASSET" .
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" "$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
