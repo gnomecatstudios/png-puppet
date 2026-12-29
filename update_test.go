@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestOnlineUpdate(t *testing.T) {
@@ -39,5 +41,42 @@ func TestOnlineUpdate(t *testing.T) {
 	}
 	if !newer("1.10.0", "1.9.9") || newer("1.1.0", "1.1.0") || newer("1.0.9", "1.1.0") {
 		t.Fatal("version order")
+	}
+}
+
+func TestUpdateLimit(t *testing.T) {
+	calls := 0
+	header, code := map[string]string{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1700000000"}, 403
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		for k, v := range header {
+			w.Header().Set(k, v)
+		}
+		w.WriteHeader(code)
+	}))
+	defer s.Close()
+	defer func(u string) { updateAPI = u; lastCheck.at = time.Time{} }(updateAPI)
+	updateAPI, lastCheck.at = s.URL, time.Time{}
+	want := func(part string) {
+		t.Helper()
+		if _, err := latest(); err == nil || !strings.Contains(err.Error(), part) {
+			t.Fatal(err)
+		}
+	}
+	want("Try again after " + time.Unix(1700000060, 0).Format("15:04"))
+	header, code = map[string]string{"Retry-After": "60"}, 429
+	want("Try again after")
+	header, code = nil, 403 // refused for another reason
+	want("(403)")
+
+	calls = 0
+	for i := 0; i < 3; i++ {
+		latestCached(false)
+	}
+	if calls != 1 {
+		t.Fatal("page visits asked GitHub", calls, "times")
+	}
+	if latestCached(true); calls != 2 {
+		t.Fatal("the button didn't ask again")
 	}
 }

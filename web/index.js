@@ -253,7 +253,7 @@ function updates(current) {
   const check = async quiet => {
     if (!quiet) say('Checking…');
     try {
-      const { update } = await api('/api/update');
+      const { update } = await api('/api/update' + (quiet ? '?quiet=1' : ''));
       $('update').hidden = !update;
       if (update) { $('update').textContent = `Update to ${update.version}`; $('update').title = update.notes; say(`Version ${update.version} is ready. You have ${current}.`); }
       else if (!quiet) say(`No newer version has been published. You have ${current}.`);

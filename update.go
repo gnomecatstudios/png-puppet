@@ -18,6 +18,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -69,6 +70,9 @@ func latest() (*release, error) {
 	if r.StatusCode == 404 {
 		return nil, nil
 	}
+	if t := limitedUntil(r); !t.IsZero() {
+		return nil, fmt.Errorf("GitHub only allows a few update checks an hour from one internet connection, and they're used up. Try again after %s, or use Install from a file.", t.Local().Format("15:04"))
+	}
 	if r.StatusCode != 200 {
 		return nil, fmt.Errorf("The update server answered with an error (%d). Try again later.", r.StatusCode)
 	}
@@ -95,6 +99,41 @@ func latest() (*release, error) {
 		}
 	}
 	return nil, nil
+}
+
+// limitedUntil says when GitHub answers again, or zero if it isn't refusing
+// because of too many requests.
+func limitedUntil(r *http.Response) time.Time {
+	if r.StatusCode != 403 && r.StatusCode != 429 {
+		return time.Time{}
+	}
+	if s, err := strconv.Atoi(r.Header.Get("Retry-After")); err == nil {
+		return time.Now().Add(time.Duration(s)*time.Second + time.Minute)
+	}
+	if s, err := strconv.ParseInt(r.Header.Get("X-RateLimit-Reset"), 10, 64); err == nil && r.Header.Get("X-RateLimit-Remaining") == "0" {
+		return time.Unix(s, 0).Add(time.Minute)
+	}
+	return time.Time{}
+}
+
+// lastCheck keeps the answer for an hour, so opening the page over and over
+// doesn't use up GitHub's limit.
+var lastCheck struct {
+	sync.Mutex
+	at  time.Time
+	rel *release
+	err error
+}
+
+func latestCached(fresh bool) (*release, error) {
+	c := &lastCheck
+	c.Lock()
+	defer c.Unlock()
+	if fresh || c.at.IsZero() || time.Since(c.at) > time.Hour {
+		c.rel, c.err = latest()
+		c.at = time.Now()
+	}
+	return c.rel, c.err
 }
 
 func (rel *release) download() ([]byte, error) {
@@ -229,7 +268,7 @@ func pcOnly(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (a *app) checkUpdate(w http.ResponseWriter, r *http.Request) {
-	rel, err := latest()
+	rel, err := latestCached(r.URL.Query().Get("quiet") == "")
 	if err != nil {
 		fail(w, 502, err.Error())
 		return
