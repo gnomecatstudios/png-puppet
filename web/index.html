@@ -5,15 +5,23 @@
   <aside>
     <section id="connect" hidden>
       <h2>Connect your phone</h2>
+      <div class="row" role="group" aria-label="How the phone connects"><button id="bywifi" class="chip">Wi-Fi</button><button id="byusb" class="chip">USB cable</button></div>
       <div id="qr" role="img" aria-label="QR code that opens the phone page"></div>
+      <p id="nocode" role="status" hidden></p>
       <ol>
-        <li>Put the phone on the same Wi-Fi as this PC.</li>
+        <li class="wifi">Put the phone on the same Wi-Fi as this PC.</li>
+        <li class="usb">Plug the phone into this PC with a cable that carries data, not just power.</li>
+        <li class="usb">Share the phone's connection over the cable. Android: turn on <b>USB tethering</b> in the hotspot settings. iPhone: turn on <b>Personal Hotspot</b> and tap <b>Trust</b> if asked.</li>
         <li>Scan the code with the phone's camera.</li>
         <li>The phone will warn that the page isn't private. That's expected, because this PC made its own certificate. On iPhone, tap <b>Show Details</b>, then <b>visit this website</b>.</li>
       </ol>
       <label id="ipwrap" class="field" hidden>PC address in the code<select id="ip"></select></label>
+      <p class="hint usb">While tethered, this PC may use the phone's mobile data for its own internet. Keep the PC on its usual network. On Android, leave the phone's Wi-Fi on so it shares that instead. An iPhone always shares mobile data, and needs it turned on.</p>
       <details><summary>Phone can't open the page?</summary>
-        <p>If Windows asked about network access, choose <b>Allow</b>. If you missed it, open “Allow an app through Windows Firewall” and tick PNG Puppet for Private networks. Guest Wi-Fi often blocks phones from reaching PCs.</p></details>
+        <p class="usb">Windows often treats a phone on a cable as a public network and blocks it. In Windows Settings, open <b>Network &amp; internet</b>, then <b>Ethernet</b>, pick the phone's network and choose <b>Private network</b>.</p>
+        <p class="usb">If the cable isn't noticed on an iPhone, install Apple Devices or iTunes on this PC, which includes the driver. If tethering is on and there is still no code, choose Wi-Fi above and try the other addresses under “PC address in the code”.</p>
+        <p class="usb">A VPN on the phone can also get in the way.</p>
+        <p class="wifi">If Windows asked about network access, choose <b>Allow</b>. If you missed it, open “Allow an app through Windows Firewall” and tick PNG Puppet for Private networks. Guest Wi-Fi often blocks phones from reaching PCs.</p></details>
       <details><summary>Set up OBS</summary>
         <p>In OBS, add a <b>Browser</b> source for each of these you want.</p>
         <h3>PNGtuber</h3><p>1000 wide, 1000 high. The background is transparent.</p>
@@ -24,7 +32,7 @@
         <div class="copy"><code>/camera</code><button>Copy</button></div>
         <h3>Phone microphone</h3><p>Any size. Tick <b>Control audio via OBS</b> so it gets its own volume in the mixer.</p>
         <div class="copy"><code>/mic</code><button>Copy</button></div>
-        <p>Then turn on Microphone or Camera under “Send to OBS” on the phone. To film your desk while your face is tracked, scan the QR code with a second phone and choose “Use this phone as a camera only”.</p>
+        <p>Then turn on Microphone or Camera under “Send to OBS” on the phone. If they don't arrive over a USB cable, put the phone on the same Wi-Fi as well. To film your desk while your face is tracked, scan the QR code with a second phone and choose “Use this phone as a camera only”.</p>
         <p>Start PNG Puppet before OBS. If the source is blank, refresh it in its properties.</p></details>
       <details id="updates"><summary>Updates</summary>
         <p id="updatetext" role="status"></p>

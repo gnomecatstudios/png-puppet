@@ -297,41 +297,56 @@ function drawFloat(busy) {
 }
 
 /* ---------- phone connection ---------- */
+let info, way = '';
+// Shows the code for Wi-Fi or for the cable. Plugging in a phone switches to the cable.
+function network(next) {
+  if (next.usb.length && !info?.usb.length) way = 'usb';
+  info = next; way ||= 'wifi';
+  const wired = way === 'usb', ips = wired ? info.usb : info.ips, old = $('ip').value;
+  $('connect').classList.toggle('wired', wired);
+  $('bywifi').setAttribute('aria-pressed', String(!wired)); $('byusb').setAttribute('aria-pressed', String(wired));
+  $('qr').hidden = !ips.length; $('nocode').hidden = !!ips.length;
+  $('nocode').textContent = ips.length ? '' : wired ? 'Waiting for a phone on a cable. The code appears here once its connection is shared.' : 'This PC is not on a network. Connect it, or use a USB cable.';
+  $('ip').replaceChildren(...ips.map(i => h('option', { value: i }, i)));
+  if (ips.includes(old)) $('ip').value = old;
+  $('ipwrap').hidden = ips.length < 2;
+  if (ips.length) draw();
+}
+function draw() {
+  const q = qrcode(0, 'M');
+  q.addData(`https://${$('ip').value}:${info.port}/phone#${info.key}`); q.make();
+  $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
+for (const [id, w] of [['bywifi', 'wifi'], ['byusb', 'usb']]) $(id).onclick = () => { way = w; network(info); };
+$('ip').onchange = draw;
+const recheck = () => info && api('/api/info').then(network).catch(() => {});
 function media(sources) {
   const on = [['mic', 'microphone'], ['cam', 'camera']].filter(([k]) => sources.some(s => s.kind === k)).map(([, t]) => t);
   $('live').hidden = !on.length; $('live').textContent = `Phone ${on.join(' and ')} live`;
 }
 function phone(on) { $('status').textContent = on ? 'Phone connected' : 'Phone not connected'; $('status').classList.toggle('on', on); if (!on) puppet.setFace({ on: false }); }
 async function connect() {
-  const info = await api('/api/info').catch(() => null);
-  if (!info) { $('back').hidden = false; document.body.classList.add('remote'); return; } // opened on the phone
+  const first = await api('/api/info').catch(() => null);
+  if (!first) { $('back').hidden = false; document.body.classList.add('remote'); return; } // opened on the phone
   $('connect').hidden = false;
   for (const row of document.querySelectorAll('.copy')) {
     const [code, btn] = row.children;
-    code.textContent = info.home + code.textContent;
+    code.textContent = first.home + code.textContent;
     btn.onclick = async () => { await navigator.clipboard.writeText(code.textContent); btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
   }
-  updates(info.version);
-  floater.hidden = !info.canFloat; drawFloat();
-  const draw = ip => {
-    const q = qrcode(0, 'M');
-    q.addData(`https://${ip}:${info.port}/phone#${info.key}`); q.make();
-    $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
-  };
-  if (!info.ips.length) { $('qr').textContent = 'This PC is not on a network. Connect it, then reload this page.'; return; }
-  $('ip').replaceChildren(...info.ips.map(i => h('option', { value: i }, i)));
-  $('ipwrap').hidden = info.ips.length < 2;
-  $('ip').onchange = e => draw(e.target.value);
-  draw(info.ips[0]);
+  updates(first.version);
+  floater.hidden = !first.canFloat; drawFloat();
+  network(first);
 }
 try {
   await load(); await connect();
   live(m => {
-    if (m.type === 'hello') { phone(m.phone); media(m.sources); float = m.float; drawFloat(); if (m.version !== version) saving.then(() => m.version > version && load()); }
+    if (m.type === 'hello') { recheck(); phone(m.phone); media(m.sources); float = m.float; drawFloat(); if (m.version !== version) saving.then(() => m.version > version && load()); }
     else if (m.type === 'state') saving.then(() => { if (m.version > version) { undo = []; load(); } });
     else if (m.type === 'pin') { if (pin !== m.id) { pin = m.id; render(); } }
     else if (m.type === 'face') { puppet.setFace(m.face); if (!$('status').classList.contains('on')) phone(true); }
     else if (m.type === 'phone') phone(m.on);
+    else if (m.type === 'network') recheck();
     else if (m.type === 'float') { float = m.float; drawFloat(); }
     else if (m.type === 'media') media(m.sources);
     else if (m.type === 'offline') { phone(false); media([]); $('status').textContent = updating ? 'Updating…' : 'PNG Puppet is not running'; }

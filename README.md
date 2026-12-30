@@ -4,7 +4,7 @@ PNG Puppet turns any set of PNG pictures into a PNGtuber that follows your face.
 
 - Upload one picture, then swap in others for talking, blinking and expressions. Several pictures in one spot play as an animation.
 - Layers show by face (smile, raised eyebrows, wink...) and by head position (center, turned, up, down, tilted).
-- Works with the phone's front or back camera, over your own Wi-Fi. Pair by scanning a QR code.
+- Works with the phone's front or back camera, over your own Wi-Fi or a USB cable. Pair by scanning a QR code.
 - Can send the phone's microphone and camera to OBS, but only while you turn them on. Otherwise only tracking results leave the phone.
 - Can float above your other apps in a see-through window (Windows only).
 - Updates itself from GitHub releases or from a zip you already have.
@@ -21,6 +21,7 @@ go build -o "PNG Puppet.exe" .
 
 1. Run `PNG Puppet.exe` and leave its window open. If Windows asks about network access, allow it on private networks.
 2. With the phone on the same Wi-Fi, scan the QR code. Accept the certificate warning (the PC makes its own certificate), then tap **Start camera**.
+   To use a cable instead, choose **USB cable** on the control page, plug the phone in, and turn on USB tethering (Android) or Personal Hotspot (iPhone). The page then shows a code for the cable. See below.
 3. In OBS, add a Browser source for each of these you want:
 
 | Source | Address | Size |
@@ -33,6 +34,15 @@ go build -o "PNG Puppet.exe" .
 The stream overlay is your PNGtuber in a small square, with optional text, frame and name tag. Set it up under **Stream overlay** on the control page, and use it instead of the PNGtuber source.
 
 For the last two, turn on Microphone or Camera under **Send to OBS** on the phone.
+
+### USB cable
+
+The cable works through the phone's own tethering, so there is nothing to install on the phone. Some things to know:
+
+- Windows often marks the phone's network as public and blocks it. Set it to **Private network** under Settings > Network & internet > Ethernet.
+- An iPhone needs Apple's driver on the PC, which comes with Apple Devices or iTunes.
+- While tethered, the PC may use the phone's mobile data. Keep the PC on its usual network. On Android, leave the phone's Wi-Fi on so it shares that instead. An iPhone always shares mobile data, and needs it turned on.
+- Face tracking uses the cable. If the phone's microphone or camera doesn't reach OBS that way, put the phone on the same Wi-Fi as well.
 
 To keep the PNGtuber in sight while you work or play, press **Open floating window** under **Always on top** on the control page. Drag it to move it and scroll on it to resize it. **Let clicks go through it** makes it ignore the mouse. It needs the Microsoft Edge WebView2 Runtime, which Windows 11 includes. Games in exclusive full screen cover it, so use borderless or windowed mode.
 

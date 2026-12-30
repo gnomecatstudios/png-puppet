@@ -1,8 +1,14 @@
-PNG PUPPET 1.4.2
+PNG PUPPET 1.5.0
 
 Start:  double-click PNG Puppet.exe and leave its window open.
         If Windows asks about network access, allow it on Private networks.
 Phone:  same Wi-Fi, scan the QR code, accept the certificate warning, Start camera.
+Cable:  instead of Wi-Fi, choose "USB cable" on the PNG Puppet page, plug the phone
+        in, and turn on USB tethering (Android) or Personal Hotspot (iPhone).
+        Then scan the new code. If the phone can't open the page, set its network
+        to Private in Windows Settings > Network & internet > Ethernet. An iPhone
+        needs Apple Devices or iTunes on the PC. The PC may use the phone's
+        mobile data while tethered.
 Stop:   close the PNG Puppet window.
 
 OBS: add a Browser source for each of these you want.

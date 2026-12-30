@@ -2,6 +2,7 @@
 //
 //	http://localhost:8787   control page + OBS stage, reachable from this PC only
 //	https://<lan-ip>:8443   phone page, needs the pairing key inside the QR code
+//	                        (over Wi-Fi, or a USB cable: see usb.go)
 //
 // HTTPS is needed because phones only allow camera access on secure pages.
 package main
@@ -131,7 +132,8 @@ func run() error {
 	if err := a.load(); err != nil {
 		return err
 	}
-	cert, err := loadCert(dir)
+	wifi, _ := lanIPs()
+	cert, err := loadCert(filepath.Join(dir, "certificate.pem"), wifi)
 	if err != nil {
 		return err
 	}
@@ -155,11 +157,12 @@ func run() error {
 	go func() {
 		s := &http.Server{
 			Handler: a.paired(secure(mux)), ErrorLog: quiet, ReadHeaderTimeout: 10 * time.Second,
-			TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
+			TLSConfig: &tls.Config{GetCertificate: (&certs{dir: dir, main: cert}).get, MinVersion: tls.VersionTLS12},
 		}
 		errs <- s.ServeTLS(lan, "", "")
 	}()
 	go a.watchPhone()
+	go a.watchNetwork()
 
 	go removeOld()
 
@@ -320,8 +323,9 @@ func (a *app) info(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "only on the PC")
 		return
 	}
+	lan, usb := lanIPs()
 	reply(w, 200, map[string]any{
-		"ips": lanIPs(), "port": phonePort, "key": a.key,
+		"ips": lan, "usb": usb, "port": phonePort, "key": a.key,
 		"home": "http://localhost:" + localPort, "version": appVersion,
 		"canFloat": canFloat,
 	})
@@ -577,13 +581,15 @@ func (a *app) paired(next http.Handler) http.Handler {
 
 // lanIPs lists this PC's private addresses, the one used for real traffic
 // first (VirtualBox and VPN adapters add extras that a phone can't reach).
-func lanIPs() []string {
+// Those of phones on a USB cable come separately.
+func lanIPs() (lan, usb []string) {
 	best := ""
 	if c, err := net.Dial("udp4", "8.8.8.8:80"); err == nil { // sends nothing
 		best = c.LocalAddr().(*net.UDPAddr).IP.String()
 		c.Close()
 	}
-	out := []string{}
+	lan, usb = []string{}, []string{}
+	cabled := usbAdapters()
 	ifs, _ := net.Interfaces()
 	for _, i := range ifs {
 		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagLoopback != 0 {
@@ -592,17 +598,26 @@ func lanIPs() []string {
 		addrs, _ := i.Addrs()
 		for _, ad := range addrs {
 			if n, ok := ad.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLinkLocalUnicast() {
-				out = append(out, n.IP.String())
+				if cabled[i.Index] {
+					usb = append(usb, n.IP.String())
+				} else {
+					lan = append(lan, n.IP.String())
+				}
 			}
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i] == best && out[j] != best })
-	return out
+	sort.SliceStable(lan, func(i, j int) bool { return lan[i] == best && lan[j] != best })
+	return lan, usb
 }
 
-func loadCert(dir string) (tls.Certificate, error) {
-	p := filepath.Join(dir, "certificate.pem")
-	want := lanIPs()
+func covers(c *tls.Certificate, ip string) bool {
+	leaf, err := x509.ParseCertificate(c.Certificate[0])
+	return err == nil && leaf.VerifyHostname(ip) == nil
+}
+
+// loadCert reads the certificate in file p, or makes a new one if it doesn't
+// cover all the wanted addresses.
+func loadCert(p string, want []string) (tls.Certificate, error) {
 	seen := map[string]bool{"127.0.0.1": true}
 	for _, ip := range want {
 		seen[ip] = true
