@@ -15,7 +15,7 @@ import (
 )
 
 // The floating window is this same program started again with --float, so a
-// problem in its browser part can never stop the stream. It takes one command
+// problem in it can never stop the stream. It takes one command
 // per line on its input and closes when the input ends. Its first line of
 // output is "ready" or the reason it could not open.
 

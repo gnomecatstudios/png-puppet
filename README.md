@@ -44,13 +44,13 @@ The cable works through the phone's own tethering, so there is nothing to instal
 - While tethered, the PC may use the phone's mobile data. Keep the PC on its usual network. On Android, leave the phone's Wi-Fi on so it shares that instead. An iPhone always shares mobile data, and needs it turned on.
 - Face tracking uses the cable. If the phone's microphone or camera doesn't reach OBS that way, put the phone on the same Wi-Fi as well.
 
-To keep the PNGtuber in sight while you work or play, press **Open floating window** under **Always on top** on the control page. Drag it to move it and scroll on it to resize it. **Let clicks go through it** makes it ignore the mouse. It needs the Microsoft Edge WebView2 Runtime, which Windows 11 includes. Games in exclusive full screen cover it, so use borderless or windowed mode.
+To keep the PNGtuber in sight while you work or play, press **Open floating window** under **Always on top** on the control page. Drag it to move it and scroll on it to resize it. **Let clicks go through it** makes it ignore the mouse. Clicks beside the PNGtuber always reach what is underneath. Nothing extra needs to be installed. Games in exclusive full screen cover it, so use borderless or windowed mode.
 
 Pictures and settings are kept in `%APPDATA%\PNGPuppet`.
 
 ## Included libraries
 
-MediaPipe Tasks (Apache 2.0, see `licenses/`) qrcode-generator (MIT) and go-webview2 (MIT, see `licenses/`).
+MediaPipe Tasks (Apache 2.0, see `licenses/`), qrcode-generator (MIT) and the Go image, text and system libraries with the Go font (BSD, see `licenses/`).
 
 ## Publish an update
 

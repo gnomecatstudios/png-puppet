@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -11,38 +12,44 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
-
-	"github.com/wailsapp/go-webview2/pkg/edge"
-	"github.com/wailsapp/go-webview2/webviewloader"
 )
 
 const canFloat = true
 
 const (
-	wsPopup         = 0x80000000
-	exTopmost       = 0x00000008
-	exTransparent   = 0x00000020 // with exLayered: clicks pass through
-	exToolWindow    = 0x00000080 // no taskbar button
-	exLayered       = 0x00080000
-	exNoActivate    = 0x08000000 // never takes the keyboard from a game
-	exNoSurface     = 0x00200000 // WS_EX_NOREDIRECTIONBITMAP: nothing solid behind the page
-	wmDestroy       = 0x0002
-	wmClose         = 0x0010
-	wmMouseActivate = 0x0021
-	wmThrough       = 0x8001 // WM_APP + 1
-	swpNoActivate   = 0x0010
-	swpShowWindow   = 0x0040
-	minFloat        = 120
-	maxFloat        = 2000
+	wsPopup          = 0x80000000
+	exTopmost        = 0x00000008
+	exTransparent    = 0x00000020 // clicks pass through
+	exToolWindow     = 0x00000080 // no taskbar button
+	exLayered        = 0x00080000 // the picture decides what is see-through
+	exNoActivate     = 0x08000000 // never takes the keyboard from a game
+	wmDestroy        = 0x0002
+	wmClose          = 0x0010
+	wmMouseActivate  = 0x0021
+	wmTimer          = 0x0113
+	wmMouseMove      = 0x0200
+	wmLButtonDown    = 0x0201
+	wmLButtonUp      = 0x0202
+	wmMouseWheel     = 0x020A
+	wmCaptureChanged = 0x0215
+	wmMouseLeave     = 0x02A3
+	wmThrough        = 0x8001 // WM_APP + 1
+	swpNoActivate    = 0x0010
+	swpNoSize        = 0x0001
+	swpNoMove        = 0x0002
+	minFloat         = 120
+	maxFloat         = 2000
 )
 
 var (
 	user32 = syscall.NewLazyDLL("user32.dll")
 	gdi32  = syscall.NewLazyDLL("gdi32.dll")
-	dwmapi = syscall.NewLazyDLL("dwmapi.dll")
-	ole32  = syscall.NewLazyDLL("ole32.dll")
 	kern32 = syscall.NewLazyDLL("kernel32.dll")
+
+	defWindowProc = user32.NewProc("DefWindowProcW")
+	updateLayered = user32.NewProc("UpdateLayeredWindow")
 )
 
 type point struct{ X, Y int32 }
@@ -74,73 +81,198 @@ func (p *floatPlace) onScreen() {
 	}
 	p.Size = max(minFloat, min(maxFloat, p.Size))
 	edge := p.Size / 2
-	p.X = max(x-edge, min(x+w-edge, p.X))
-	p.Y = max(y-edge, min(y+h-edge, p.Y))
+	p.X = max(x-edge, min(x+w-edge-1, p.X))
+	p.Y = max(y-edge, min(y+h-edge-1, p.Y))
 }
 
-// runFloat shows the PNGtuber in a see-through window above other programs.
-func runFloat(dir string, through bool) {
-	runtime.LockOSThread()
-	log.SetOutput(io.Discard)
-	answered := false
-	answer := func(s string) {
-		if !answered {
-			answered = true
-			fmt.Println(s)
-		}
-	}
-	if v, err := webviewloader.GetAvailableCoreWebView2BrowserVersionString(""); err != nil || v == "" {
-		answer("The floating window needs Microsoft Edge WebView2, which this PC doesn't have. Install the WebView2 Runtime from Microsoft, then try again.")
-		return
-	}
-	ole32.NewProc("CoInitializeEx").Call(0, 2)
-	if p := user32.NewProc("SetProcessDpiAwarenessContext"); p.Find() == nil {
-		p.Call(^uintptr(3)) // per monitor, v2
-	}
+// canvas is a picture in memory that Windows can put on the screen.
+type canvas struct {
+	dc, bitmap uintptr
+	size       int
+	pix        []byte
+}
 
-	place := readPlace(dir)
-	place.Through = through
-	place.onScreen()
-
-	var web *edge.Chromium
-	setPos := user32.NewProc("SetWindowPos")
-	defProc := user32.NewProc("DefWindowProcW")
-	setStyle := user32.NewProc("SetWindowLongW")
-	baseStyle := uint32(exTopmost | exToolWindow | exNoActivate | exNoSurface)
-	applyThrough := func(hwnd uintptr) {
-		style := baseStyle
-		if place.Through {
-			style |= exLayered | exTransparent
-		}
-		setStyle.Call(hwnd, ^uintptr(19), uintptr(style)) // GWL_EXSTYLE
-		if place.Through {
-			user32.NewProc("SetLayeredWindowAttributes").Call(hwnd, 0, 255, 2) // or it would vanish
-		}
+func newCanvas(size int) (*canvas, error) {
+	dc, _, _ := gdi32.NewProc("CreateCompatibleDC").Call(0)
+	head := struct {
+		size         uint32
+		w, h         int32
+		planes, bits uint16
+		rest         [6]uint32
+	}{w: int32(size), h: -int32(size), planes: 1, bits: 32} // negative: top row first
+	head.size = uint32(unsafe.Sizeof(head))
+	var bits unsafe.Pointer
+	bitmap, _, err := gdi32.NewProc("CreateDIBSection").Call(dc, uintptr(unsafe.Pointer(&head)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
+	if bitmap == 0 || bits == nil {
+		gdi32.NewProc("DeleteDC").Call(dc)
+		return nil, err
 	}
-	proc := syscall.NewCallback(func(hwnd, msg, wp, lp uintptr) uintptr {
-		switch msg {
-		case wmThrough:
-			place.Through = wp == 1
-			applyThrough(hwnd)
-			place.save(dir)
-			return 0
-		case wmMouseActivate:
-			return 3 // MA_NOACTIVATE
-		case wmClose:
-			place.save(dir)
-			user32.NewProc("DestroyWindow").Call(hwnd)
-			return 0
-		case wmDestroy:
-			user32.NewProc("PostQuitMessage").Call(0)
-			return 0
-		}
-		r, _, _ := defProc.Call(hwnd, msg, wp, lp)
-		return r
-	})
+	gdi32.NewProc("SelectObject").Call(dc, bitmap)
+	return &canvas{dc, bitmap, size, unsafe.Slice((*byte)(bits), size*size*4)}, nil
+}
 
+func (c *canvas) free() {
+	gdi32.NewProc("DeleteDC").Call(c.dc)
+	gdi32.NewProc("DeleteObject").Call(c.bitmap)
+}
+
+// floatWindow is the PNGtuber above other programs. Windows gets a finished
+// picture with its own transparency, so there is no background at all, and
+// clicks beside the PNGtuber reach whatever is underneath.
+type floatWindow struct {
+	hwnd    uintptr
+	dir     string
+	place   floatPlace
+	puppet  *floatPuppet
+	canvas  *canvas
+	opened  time.Time
+	rest    time.Time // no drawing before this, so a slow PC keeps up
+	hover   bool
+	held    bool
+	grab    point // where on the window it is being held
+	wheel   int
+	changed bool // moved, so show it even if the picture is the same
+}
+
+func (f *floatWindow) style() uintptr {
+	s := uintptr(exTopmost | exToolWindow | exNoActivate | exLayered)
+	if f.place.Through {
+		s |= exTransparent
+	}
+	return s
+}
+
+func (f *floatWindow) show() error {
+	size := f.place.Size
+	if f.canvas == nil || f.canvas.size != size {
+		c, err := newCanvas(size)
+		if err != nil {
+			return err
+		}
+		if f.canvas != nil {
+			f.canvas.free()
+		}
+		f.canvas, f.puppet.drawn = c, ""
+	}
+	outline := f.hover || f.held || time.Since(f.opened) < 4*time.Second // easy to spot when it opens
+	began := time.Now()
+	if !f.puppet.draw(f.canvas.pix, size, outline) && !f.changed {
+		return nil
+	}
+	f.changed = false
+	at, area, from := point{int32(f.place.X), int32(f.place.Y)}, point{int32(size), int32(size)}, point{}
+	blend := [4]byte{0, 0, 255, 1} // use the picture's own transparency
+	ok, _, err := updateLayered.Call(f.hwnd, 0, uintptr(unsafe.Pointer(&at)), uintptr(unsafe.Pointer(&area)),
+		f.canvas.dc, uintptr(unsafe.Pointer(&from)), 0, uintptr(unsafe.Pointer(&blend)), 2)
+	f.rest = time.Now().Add(2 * time.Since(began))
+	if ok == 0 {
+		f.puppet.drawn = "" // try again next time
+		return err
+	}
+	return nil
+}
+
+func (f *floatWindow) drop() {
+	if f.held {
+		f.held = false
+		f.place.onScreen()
+		f.changed = true
+		f.place.save(f.dir)
+	}
+}
+
+// resize grows or shrinks it from the feet.
+func (f *floatWindow) resize(bigger bool) {
+	old := f.place.Size
+	if bigger {
+		f.place.Size = min(maxFloat, old*11/10)
+	} else {
+		f.place.Size = max(minFloat, old*10/11)
+	}
+	f.place.X -= (f.place.Size - old) / 2
+	f.place.Y -= f.place.Size - old
+	f.place.onScreen()
+	f.place.save(f.dir)
+}
+
+func (f *floatWindow) message(hwnd, msg, wp, lp uintptr) uintptr {
+	cursor := func() (p point) {
+		user32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&p)))
+		return p
+	}
+	switch msg {
+	case wmTimer:
+		if time.Now().After(f.rest) {
+			f.show()
+		}
+		return 0
+	case wmThrough:
+		f.place.Through = wp == 1
+		user32.NewProc("SetWindowLongW").Call(hwnd, ^uintptr(19), f.style()) // GWL_EXSTYLE
+		if f.place.Through {
+			f.hover = false
+		}
+		f.place.save(f.dir)
+		return 0
+	case wmMouseActivate:
+		return 3 // MA_NOACTIVATE
+	case wmLButtonDown:
+		c := cursor()
+		f.grab, f.held = point{c.X - int32(f.place.X), c.Y - int32(f.place.Y)}, true
+		user32.NewProc("SetCapture").Call(hwnd)
+		return 0
+	case wmMouseMove:
+		if !f.hover {
+			f.hover = true
+			track := struct {
+				size, flags uint32
+				hwnd        uintptr
+				time        uint32
+			}{flags: 2, hwnd: hwnd} // TME_LEAVE
+			track.size = uint32(unsafe.Sizeof(track))
+			user32.NewProc("TrackMouseEvent").Call(uintptr(unsafe.Pointer(&track)))
+		}
+		if f.held {
+			c := cursor()
+			f.place.X, f.place.Y = int(c.X-f.grab.X), int(c.Y-f.grab.Y)
+			user32.NewProc("SetWindowPos").Call(hwnd, 0, uintptr(f.place.X), uintptr(f.place.Y), 0, 0, swpNoActivate|swpNoSize|4) // keeps its place in the stack
+		}
+		return 0
+	case wmMouseLeave:
+		f.hover = false
+		return 0
+	case wmLButtonUp:
+		user32.NewProc("ReleaseCapture").Call()
+		f.drop()
+		return 0
+	case wmCaptureChanged:
+		f.drop()
+		return 0
+	case wmMouseWheel:
+		for f.wheel += int(int16(wp >> 16)); f.wheel >= 120; f.wheel -= 120 {
+			f.resize(true)
+		}
+		for ; f.wheel <= -120; f.wheel += 120 {
+			f.resize(false)
+		}
+		return 0
+	case wmClose:
+		f.place.save(f.dir)
+		user32.NewProc("DestroyWindow").Call(hwnd)
+		return 0
+	case wmDestroy:
+		user32.NewProc("PostQuitMessage").Call(0)
+		return 0
+	}
+	r, _, _ := defWindowProc.Call(hwnd, msg, wp, lp)
+	return r
+}
+
+func (f *floatWindow) open() error {
 	name, _ := syscall.UTF16PtrFromString("PNGPuppetFloat")
 	title, _ := syscall.UTF16PtrFromString("PNG Puppet floating window")
 	inst, _, _ := kern32.NewProc("GetModuleHandleW").Call(0)
+	hand, _, _ := user32.NewProc("LoadCursorW").Call(0, 32646) // IDC_SIZEALL
 	class := struct {
 		size, style                     uint32
 		proc                            uintptr
@@ -148,88 +280,46 @@ func runFloat(dir string, through bool) {
 		inst, icon, cursor, brush, menu uintptr
 		name                            *uint16
 		iconSm                          uintptr
-	}{proc: proc, inst: inst, name: name}
+	}{proc: syscall.NewCallback(f.message), inst: inst, cursor: hand, name: name}
 	class.size = uint32(unsafe.Sizeof(class))
 	user32.NewProc("RegisterClassExW").Call(uintptr(unsafe.Pointer(&class)))
-	hwnd, _, err := user32.NewProc("CreateWindowExW").Call(uintptr(baseStyle), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(title)),
-		wsPopup, uintptr(place.X), uintptr(place.Y), uintptr(place.Size), uintptr(place.Size), 0, 0, inst, 0)
-	if hwnd == 0 {
-		answer("Windows could not open the floating window: " + err.Error())
+	var err error
+	f.hwnd, _, err = user32.NewProc("CreateWindowExW").Call(f.style(), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(title)),
+		wsPopup, uintptr(f.place.X), uintptr(f.place.Y), uintptr(f.place.Size), uintptr(f.place.Size), 0, 0, inst, 0)
+	if f.hwnd == 0 {
+		return err
+	}
+	f.opened = time.Now()
+	if err := f.show(); err != nil {
+		return err
+	}
+	user32.NewProc("ShowWindow").Call(f.hwnd, 4)                                                            // SW_SHOWNOACTIVATE
+	user32.NewProc("SetWindowPos").Call(f.hwnd, ^uintptr(0), 0, 0, 0, 0, swpNoActivate|swpNoSize|swpNoMove) // HWND_TOPMOST
+	if t, _, err := user32.NewProc("SetTimer").Call(f.hwnd, 1, 16, 0); t == 0 {
+		return err
+	}
+	return nil
+}
+
+func runFloat(dir string, through bool) {
+	runtime.LockOSThread()
+	log.SetOutput(io.Discard)
+	if p := user32.NewProc("SetProcessDpiAwarenessContext"); p.Find() == nil {
+		p.Call(^uintptr(3)) // per monitor, v2
+	}
+	go os.RemoveAll(filepath.Join(dir, "webview")) // left by versions before 1.6.0
+
+	f := &floatWindow{dir: dir, place: readPlace(dir), puppet: newFloatPuppet(dir)}
+	f.place.Through = through
+	f.place.onScreen()
+	go f.puppet.follow("http://127.0.0.1:" + localPort)
+	if err := f.open(); err != nil {
+		var code syscall.Errno
+		errors.As(err, &code)
+		fmt.Printf("Windows could not open the floating window: %v (%d)\n", err, code)
 		return
 	}
-
-	// Blurring an empty area makes Windows use the window's own transparency.
-	region, _, _ := gdi32.NewProc("CreateRectRgn").Call(0, 0, ^uintptr(0), ^uintptr(0))
-	blur := struct {
-		flags  uint32
-		enable int32
-		region uintptr
-		max    int32
-	}{flags: 3, enable: 1, region: region}
-	dwmapi.NewProc("DwmEnableBlurBehindWindow").Call(hwnd, uintptr(unsafe.Pointer(&blur)))
-	gdi32.NewProc("DeleteObject").Call(region)
-
-	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00FFFFFF") // see-through from the start, not white
-	web = edge.NewChromium()
-	web.DataPath = filepath.Join(dir, "webview")
-	web.SetErrorCallback(func(err error) { answer("The floating window could not open: " + err.Error()) })
-	move := func() {
-		setPos.Call(hwnd, ^uintptr(0), uintptr(place.X), uintptr(place.Y), uintptr(place.Size), uintptr(place.Size), swpNoActivate|swpShowWindow) // HWND_TOPMOST
-		web.NotifyParentWindowPositionChanged()
-	}
-	cursor := func() (p point) {
-		user32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&p)))
-		return p
-	}
-	var grab point // where on the window it is being held
-	web.MessageCallback = func(m string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
-		switch m {
-		case "grab":
-			c := cursor()
-			grab = point{c.X - int32(place.X), c.Y - int32(place.Y)}
-		case "move":
-			c := cursor()
-			place.X, place.Y = int(c.X-grab.X), int(c.Y-grab.Y)
-			move()
-		case "drop":
-			place.onScreen()
-			move()
-			place.save(dir)
-		case "bigger", "smaller": // grows from the feet
-			old := place.Size
-			if m == "bigger" {
-				place.Size = min(maxFloat, old*11/10)
-			} else {
-				place.Size = max(minFloat, old*10/11)
-			}
-			place.X -= (place.Size - old) / 2
-			place.Y -= place.Size - old
-			place.onScreen()
-			move()
-			web.Resize()
-			place.save(dir)
-		}
-	}
-	web.NavigationCompletedCallback = func(*edge.ICoreWebView2, *edge.ICoreWebView2NavigationCompletedEventArgs) {
-		answer("ready")
-	}
-	web.ProcessFailedCallback = func(*edge.ICoreWebView2, *edge.ICoreWebView2ProcessFailedEventArgs) {
-		place.save(dir)
-		os.Exit(1) // the page's button shows it closed
-	}
-	web.Embed(hwnd)
-	web.SetBackgroundColour(0, 0, 0, 0)
-	if s, err := web.GetSettings(); err == nil {
-		s.PutAreDefaultContextMenusEnabled(false)
-		s.PutIsStatusBarEnabled(false)
-		s.PutIsZoomControlEnabled(false)
-		s.PutAreDevToolsEnabled(false)
-	}
-	web.Resize()
-	applyThrough(hwnd)
-	user32.NewProc("ShowWindow").Call(hwnd, 4) // SW_SHOWNOACTIVATE
-	move()
-	web.Navigate("http://localhost:" + localPort + "/float")
+	fmt.Println("ready")
 
 	post := user32.NewProc("PostMessageW")
 	go func() {
@@ -240,10 +330,10 @@ func runFloat(dir string, through bool) {
 				if v == "true" {
 					on = 1
 				}
-				post.Call(hwnd, wmThrough, on, 0)
+				post.Call(f.hwnd, wmThrough, on, 0)
 			}
 		}
-		post.Call(hwnd, wmClose, 0, 0)
+		post.Call(f.hwnd, wmClose, 0, 0)
 	}()
 
 	var msg struct {
@@ -254,13 +344,12 @@ func runFloat(dir string, through bool) {
 		pt      point
 		private uint32
 	}
-	get, translate, dispatch := user32.NewProc("GetMessageW"), user32.NewProc("TranslateMessage"), user32.NewProc("DispatchMessageW")
+	get, dispatch := user32.NewProc("GetMessageW"), user32.NewProc("DispatchMessageW")
 	for {
 		r, _, _ := get.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0)
 		if int32(r) <= 0 {
 			return
 		}
-		translate.Call(uintptr(unsafe.Pointer(&msg)))
 		dispatch.Call(uintptr(unsafe.Pointer(&msg)))
 	}
 }

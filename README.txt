@@ -1,4 +1,4 @@
-PNG PUPPET 1.5.2
+PNG PUPPET 1.6.0
 
 Start:  double-click PNG Puppet.exe and leave its window open.
         If Windows asks about network access, allow it on Private networks.
@@ -25,8 +25,7 @@ A second phone can film your desk: scan the same QR code and choose
 
 Always on top: press "Open floating window" on the PNG Puppet page to see only
 your PNGtuber above your other apps. Drag to move, scroll to resize. "Let clicks
-go through it" makes it ignore the mouse. Needs the Microsoft Edge WebView2
-Runtime (part of Windows 11). Use games in borderless or windowed mode.
+go through it" makes it ignore the mouse. Use games in borderless or windowed mode.
 
 Updating
   From version 1.0: close the old PNG Puppet window, then start this one.
@@ -39,7 +38,6 @@ They leave the phone only while Microphone or Camera says "live", and then go
 straight to this PC over your own network. Otherwise the phone sends only the
 tracking results (talking, blinking, winking, expression, head position).
 The only thing PNG Puppet contacts online is GitHub, to look for updates.
-The floating window uses Microsoft's WebView2, which may contact Microsoft itself.
 
 Rebuild from the source folder (needs Go):  go build -o "PNG Puppet.exe" .
 To publish an update: raise appVersion in update.go, push, and publish a GitHub
@@ -47,4 +45,4 @@ release tagged with the same number, like v1.4.0. GitHub builds and attaches the
 zip by itself. The repository
 address is updateAPI in update.go.
 
-Uses MediaPipe Tasks (Apache 2.0) qrcode-generator (MIT) and go-webview2 (MIT).
+Uses MediaPipe Tasks (Apache 2.0), qrcode-generator (MIT) and Go libraries (BSD).
