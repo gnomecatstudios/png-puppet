@@ -3,6 +3,7 @@
 <header><h1>PNG Puppet</h1><span id="status" class="status">Phone not connected</span><span id="live" class="status on" hidden></span><button id="update" class="main" hidden></button><a id="back" href="/phone" hidden>Back to camera</a></header>
 <main>
   <aside>
+    <section id="cameras" hidden><h2>Cameras</h2><div id="cams" class="cams" role="group" aria-label="Camera on screen"></div><p class="hint">Click one to show it in OBS, or press its number.</p></section>
     <section id="connect" hidden>
       <h2>Connect your phone</h2>
       <div class="row" role="group" aria-label="How the phone connects"><button id="bywifi" class="chip">Wi-Fi</button><button id="byusb" class="chip">USB cable</button></div>
@@ -30,9 +31,12 @@
         <div class="copy"><code>/overlay</code><button>Copy</button></div>
         <h3>Phone camera</h3><p>1920 wide, 1080 high. Put it below the PNGtuber in the source list to use it as the background.</p>
         <div class="copy"><code>/camera</code><button>Copy</button></div>
+        <p>With several phones, this shows the camera you pick under Cameras. To give each angle its own OBS scene, add <code>?n=1</code>, <code>?n=2</code> and so on to the address.</p>
+        <h3>Camera switcher</h3><p>To switch without leaving OBS, open Docks, then Custom Browser Docks, and add this address.</p>
+        <div class="copy"><code>/cameras</code><button>Copy</button></div>
         <h3>Phone microphone</h3><p>Any size. Tick <b>Control audio via OBS</b> so it gets its own volume in the mixer.</p>
         <div class="copy"><code>/mic</code><button>Copy</button></div>
-        <p>Then turn on Microphone or Camera under “Send to OBS” on the phone. If they don't arrive over a USB cable, put the phone on the same Wi-Fi as well. To film your desk while your face is tracked, scan the QR code with a second phone and choose “Use this phone as a camera only”.</p>
+        <p>Then turn on Microphone or Camera under “Send to OBS” on the phone. If they don't arrive over a USB cable, put the phone on the same Wi-Fi as well. To film your desk while your face is tracked, scan the QR code with another phone and choose “Use this phone as a camera only”. Add as many as you like.</p>
         <p>Start PNG Puppet before OBS. If the source is blank, refresh it in its properties.</p></details>
       <details id="updates"><summary>Updates</summary>
         <p id="updatetext" role="status"></p>

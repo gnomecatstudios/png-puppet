@@ -1,5 +1,5 @@
 import { HEADS, Puppet, TRIGGERS, activeAvatar, api, hasPictures } from '/puppet.js';
-import { Sender, listen } from '/rtc.js';
+import { Sender, listen, me } from '/rtc.js';
 import { FaceLandmarker, FilesetResolver } from '/lib/vision_bundle.mjs';
 
 const $ = id => document.getElementById(id);
@@ -7,13 +7,14 @@ const puppet = new Puppet($('puppet')), video = $('cam');
 let config, version = 0, pin = '', marker, running = false, face = { on: false }, base = null, wantBase = false;
 let audio, analyser, micStream, stream, lock, mode = '', facing = 'environment', camOn = false, micOn = false, confirmUntil = 0;
 
-const prefs = { source: 'mouth', gate: 35, sens: 100, turn: 16, showcam: true, sendmic: false, back: false };
+const prefs = { source: 'mouth', gate: 35, sens: 100, turn: 16, showcam: true, sendmic: false, back: false, dev: '', slot: 0, camname: '', camflip: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('prefs') || '{}')); } catch {}
 // Each camera sees you from its own angle, so each keeps its own normal face.
 const faceKey = () => prefs.back ? 'face-back' : 'face';
 function loadBase() { base = null; try { base = JSON.parse(localStorage.getItem(faceKey()) || 'null'); } catch {} if (base && !('eye' in base)) base = null; }
 loadBase();
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+if (!prefs.dev) { prefs.dev = me; keep('prefs', prefs); } // lets this phone keep its camera number
 
 function message(text, button) { $('msg').hidden = !text; $('msgtext').textContent = text || ''; $('start').hidden = $('sendonly').hidden = !button; if (button) $('start').textContent = button; }
 function status(on, text) { $('status').classList.toggle('on', on); $('status').textContent = text; }
@@ -135,7 +136,7 @@ async function startSending() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser blocked the camera. Open the page in Safari or Chrome.');
     await openCamera();
     message(''); video.hidden = false; $('send').hidden = false;
-    awake(); showSending(); status(true, 'Connected to your PC');
+    awake(); showSending(); describe(); status(true, 'Connected to your PC');
   } catch (e) { cameraFailed(e); }
 }
 function cameraFailed(e) {
@@ -157,7 +158,20 @@ async function restartMic() {
 }
 
 /* ---------- sending sound and video to OBS ---------- */
-const sender = new Sender(showSending);
+const sender = new Sender(showSending, kind => kind === 'cam' ? { dev: prefs.dev, slot: prefs.slot, name: prefs.camname, flip: mode === 'send' && prefs.camflip, face: mode === 'track' } : null);
+sender.onslot = (kind, slot) => { if (kind === 'cam' && slot) { prefs.slot = slot; keep('prefs', prefs); $('camname').placeholder = `Camera ${slot}`; } };
+let onScreen = false;
+function tally(m) {
+  onScreen = m.sources.some(s => s.id === me && s.kind === 'cam' && s.slot === m.live);
+  if (mode === 'send') status(true, onScreen ? 'On screen in OBS' : 'Connected, not on screen');
+}
+function describe() {
+  $('camflip').setAttribute('aria-pressed', String(prefs.camflip)); video.classList.toggle('flip', mode === 'send' && prefs.camflip);
+}
+$('camname').value = prefs.camname;
+const tellCamera = () => { keep('prefs', prefs); describe(); if (camOn) api('/api/camera', 'POST', { id: me, name: prefs.camname, flip: prefs.camflip }).catch(() => {}); };
+$('camname').onchange = () => { prefs.camname = $('camname').value.trim(); tellCamera(); };
+$('camflip').onclick = () => { prefs.camflip = !prefs.camflip; tellCamera(); };
 function showSending(note) {
   for (const [id, name, on] of [['sendmic', 'Microphone', micOn], ['sendcam', 'Camera', camOn]]) {
     $(id).textContent = `${name} ${on ? 'live' : 'off'}`; $(id).setAttribute('aria-pressed', String(on));
@@ -180,7 +194,7 @@ async function toggleCam() {
   confirmUntil = 0; camOn = !camOn;
   const track = stream.getVideoTracks()[0];
   if (mode === 'track') await track.applyConstraints({ ...(camOn ? VIDEO.trackSend : VIDEO.track), frameRate: { ideal: 30 } }).catch(() => {});
-  await sender.set('cam', camOn ? track : null);
+  await sender.set('cam', camOn ? track : null, camOn && mode === 'track' ? { choose: true } : null);
 }
 $('sendmic').onclick = async () => { await toggleMic(); if (mode === 'track') { prefs.sendmic = micOn; keep('prefs', prefs); } };
 $('sendcam').onclick = toggleCam;
@@ -278,7 +292,8 @@ try {
   message('Prop the phone up facing you and look at the screen with a relaxed face.', 'Start camera');
   sendFaces();
   listen('send', m => {
-    if (m.type === 'hello') { sender.hello(m.sources); if (mode === 'send') status(true, 'Connected to your PC'); }
+    if (m.type === 'hello') { sender.hello(m.sources); tally(m); }
+    else if (m.type === 'media') tally(m);
     else if (m.type === 'signal') sender.signal(m.from, m.data).catch(() => {});
     else if (m.type === 'offline' && mode === 'send') status(false, 'Lost the PC, retrying…');
   });

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strings"
 )
 
 // Microphone and camera go straight from the phone to the OBS page over WebRTC.
@@ -22,6 +23,11 @@ type source struct {
 	ID   string `json:"id"`
 	Kind string `json:"kind"` // mic or cam
 	Rev  int    `json:"rev"`
+	// Cameras only.
+	Slot int    `json:"slot,omitempty"` // its number, kept when it reconnects
+	Name string `json:"name,omitempty"`
+	Flip bool   `json:"flip,omitempty"` // upside down
+	Face bool   `json:"face,omitempty"` // also tracking a face, so it shows one
 }
 
 var pageID = regexp.MustCompile(`^[0-9a-f]{12}$`)
@@ -47,16 +53,77 @@ func (a *app) dropSource(id, kind string) bool { // a.mu held; kind "" means all
 	return changed
 }
 
-func (a *app) sendSources() { a.send(map[string]any{"type": "media", "sources": a.sources}) }
+func (a *app) camera(slot int) *source { // a.mu held
+	for i := range a.sources {
+		if s := &a.sources[i]; s.Kind == "cam" && s.Slot == slot && slot != 0 {
+			return s
+		}
+	}
+	return nil
+}
 
-// setMedia: a phone starts or stops offering its microphone or camera. The one
-// started last is the one OBS uses.
+// pickLive decides what /camera shows. The chosen camera wins whenever it is
+// there. If it drops out, the newest table camera stands in. A camera that is
+// tracking a face is never picked by itself, so a lost connection can't put
+// someone's real face on screen.
+func (a *app) pickLive() { // a.mu held
+	if a.camera(a.want) != nil {
+		a.live = a.want
+		return
+	}
+	if a.camera(a.live) != nil {
+		return
+	}
+	a.live = 0
+	for _, s := range a.sources {
+		if s.Kind == "cam" && !s.Face {
+			a.live = s.Slot
+		}
+	}
+	if a.want == 0 {
+		a.want = a.live
+	}
+}
+
+func (a *app) sendSources() { // a.mu held
+	a.pickLive()
+	a.send(map[string]any{"type": "media", "sources": a.sources, "live": a.live})
+}
+
+// slotFor gives a phone its camera number: the one it had, else the one it
+// remembers if that is free, else the lowest free one.
+func (a *app) slotFor(dev string, ask int) int { // a.mu held
+	if n := a.slots[dev]; n != 0 {
+		return n
+	}
+	used := map[int]bool{}
+	for _, n := range a.slots {
+		used[n] = true
+	}
+	n := ask
+	if n < 1 || n > 99 || used[n] {
+		for n = 1; used[n]; n++ {
+		}
+	}
+	a.slots[dev] = n
+	return n
+}
+
+func cameraName(s string) string {
+	r := []rune(strings.TrimSpace(s))
+	return string(r[:min(len(r), 30)])
+}
+
+// setMedia: a phone starts or stops offering its microphone or camera. For
+// microphones, the one started last is the one OBS uses.
 func (a *app) setMedia(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ID, Kind string
-		On       bool
+		ID, Kind, Dev, Name    string
+		On, Flip, Face, Choose bool
+		Slot                   int
 	}
-	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil || (in.Kind != "mic" && in.Kind != "cam") {
+	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil || (in.Kind != "mic" && in.Kind != "cam") ||
+		(in.Kind == "cam" && in.On && !pageID.MatchString(in.Dev)) {
 		fail(w, 400, "bad data")
 		return
 	}
@@ -67,12 +134,63 @@ func (a *app) setMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.dropSource(in.ID, in.Kind)
+	slot := 0
 	if in.On {
 		a.rev++
-		a.sources = append(a.sources, source{in.ID, in.Kind, a.rev})
+		s := source{ID: in.ID, Kind: in.Kind, Rev: a.rev}
+		if in.Kind == "cam" {
+			slot = a.slotFor(in.Dev, in.Slot)
+			if old := a.camera(slot); old != nil {
+				a.dropSource(old.ID, "cam") // the same phone reloaded its page
+			}
+			s.Slot, s.Name, s.Flip, s.Face = slot, cameraName(in.Name), in.Flip, in.Face
+			if in.Choose {
+				a.want = slot
+			}
+		}
+		a.sources = append(a.sources, s)
 	}
 	a.sendSources()
+	reply(w, 200, map[string]int{"slot": slot})
+}
+
+// setCamera renames a camera or turns its picture, without reconnecting it.
+func (a *app) setCamera(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID, Name string
+		Flip     bool
+	}
+	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil {
+		fail(w, 400, "bad data")
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for i := range a.sources {
+		if s := &a.sources[i]; s.ID == in.ID && s.Kind == "cam" {
+			s.Name, s.Flip = cameraName(in.Name), in.Flip
+			a.sendSources()
+		}
+	}
 	reply(w, 200, map[string]bool{"ok": true})
+}
+
+// setLive switches /camera to another camera.
+func (a *app) setLive(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Slot int }
+	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil {
+		fail(w, 400, "bad data")
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.camera(in.Slot) == nil {
+		fail(w, 404, "That camera isn't connected.")
+		return
+	}
+	a.want = in.Slot
+	a.sendSources()
+	reply(w, 200, map[string]int{"live": a.live})
 }
 
 func (a *app) signal(w http.ResponseWriter, r *http.Request) {

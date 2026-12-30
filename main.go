@@ -78,6 +78,9 @@ type app struct {
 	subs     map[*sub]bool
 	sources  []source
 	rev      int
+	slots    map[string]int // camera number each phone keeps while this runs
+	live     int            // camera number /camera shows, 0 for none
+	want     int            // the one last chosen, shown again when it comes back
 
 	updating sync.Mutex
 
@@ -127,7 +130,7 @@ func run() error {
 		return err
 	}
 
-	a := &app{dir: dir, version: 1, subs: map[*sub]bool{}, sources: []source{}}
+	a := &app{dir: dir, version: 1, subs: map[*sub]bool{}, sources: []source{}, slots: map[string]int{}}
 	a.float.Through = readPlace(dir).Through
 	if err := a.load(); err != nil {
 		return err
@@ -172,6 +175,7 @@ func run() error {
 	fmt.Println("  OBS browser source: ", home+"/stage")
 	fmt.Println("  OBS stream overlay: ", home+"/overlay")
 	fmt.Println("  OBS phone camera:   ", home+"/camera")
+	fmt.Println("  Camera switcher:    ", home+"/cameras")
 	fmt.Println("  OBS phone mic:      ", home+"/mic")
 	fmt.Println("  Your pictures:      ", dir)
 	fmt.Println()
@@ -299,6 +303,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /api/events", a.events)
 	m.HandleFunc("POST /api/media", a.setMedia)
 	m.HandleFunc("POST /api/signal", a.signal)
+	m.HandleFunc("POST /api/camera", a.setCamera)
+	m.HandleFunc("POST /api/live", a.setLive)
 	m.HandleFunc("GET /api/update", pcOnly(a.checkUpdate))
 	m.HandleFunc("POST /api/update", pcOnly(a.installLatest))
 	m.HandleFunc("POST /api/update/file", pcOnly(a.installFile))
@@ -464,7 +470,7 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 		old.id = "" // the same page reconnected
 	}
 	a.subs[c] = true
-	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources, "float": a.float})
+	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources, "live": a.live, "float": a.float})
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
@@ -496,7 +502,7 @@ func static(w http.ResponseWriter, r *http.Request) {
 	switch p {
 	case "":
 		p = "index.html"
-	case "phone", "stage", "camera", "mic", "float", "overlay":
+	case "phone", "stage", "camera", "cameras", "mic", "float", "overlay":
 		p += ".html"
 	}
 	ct := mime.TypeByExtension(path.Ext(p))

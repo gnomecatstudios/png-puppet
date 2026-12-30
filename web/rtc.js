@@ -12,15 +12,19 @@ const gathered = pc => pc.iceGatheringState === 'complete' ? null : new Promise(
 });
 
 export class Sender {
-  constructor(onchange) { this.tracks = {}; this.peers = new Map(); this.onchange = onchange; }
+  // about(kind) gives the details sent along with a track, like the camera's name.
+  constructor(onchange, about) { this.tracks = {}; this.peers = new Map(); this.onchange = onchange; this.about = about; }
   // Offer a track (or null to stop). Kinds: mic, cam.
-  async set(kind, track) {
+  async set(kind, track, extra) {
     if (track) this.tracks[kind] = track; else delete this.tracks[kind];
     for (const [k, p] of this.peers) if (p.kind === kind) { p.pc.close(); this.peers.delete(k); }
     this.onchange?.();
-    await this.publish(kind);
+    await this.publish(kind, extra);
   }
-  publish(kind) { return api('/api/media', 'POST', { id: me, kind, on: !!this.tracks[kind] }).catch(() => {}); } // offline: hello() repeats it
+  publish(kind, extra) {
+    const on = !!this.tracks[kind];
+    return api('/api/media', 'POST', { ...on && this.about?.(kind), ...extra, id: me, kind, on }).then(r => on && this.onslot?.(kind, r.slot)).catch(() => {});
+  } // offline: hello() repeats it
   hello(sources) {
     for (const kind of ['mic', 'cam']) if (!!this.tracks[kind] !== sources.some(s => s.id === me && s.kind === kind)) this.publish(kind);
   }
@@ -55,8 +59,9 @@ export class Sender {
 
 export class Receiver {
   constructor(kind, show) { this.kind = kind; this.show = show; this.key = ''; }
-  update(sources) {
-    const s = sources.filter(x => x.kind === this.kind).at(-1), key = s ? s.id + s.rev : '';
+  update(sources) { this.use(sources.filter(x => x.kind === this.kind).at(-1)); }
+  use(s) {
+    const key = s ? s.id + s.rev : '';
     if (key === this.key) return;
     this.key = key; this.from = s?.id;
     if (s) this.connect(); else { this.close(); this.show(null); }

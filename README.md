@@ -29,11 +29,24 @@ go build -o "PNG Puppet.exe" .
 | PNGtuber | `http://localhost:8787/stage` | 1000 x 1000 |
 | Stream overlay | `http://localhost:8787/overlay` | 400 x 400 |
 | Phone camera | `http://localhost:8787/camera` | 1920 x 1080 |
+| One phone camera | `http://localhost:8787/camera?n=1` | 1920 x 1080 |
 | Phone microphone | `http://localhost:8787/mic` | any, tick "Control audio via OBS" |
 
 The stream overlay is your PNGtuber in a small square, with optional text, frame and name tag. Set it up under **Stream overlay** on the control page, and use it instead of the PNGtuber source.
 
-For the last two, turn on Microphone or Camera under **Send to OBS** on the phone.
+For the phone sources, turn on Microphone or Camera under **Send to OBS** on the phone.
+
+### Several cameras
+
+One phone can track your face while others film your desk from different angles.
+
+1. On the first phone, tap **Start camera** and leave Camera off under **Send to OBS**.
+2. On each other phone, scan the same QR code and tap **Use this phone as a camera only**. Give the angle a name, and use **Turn upside down** if needed. Each phone keeps its number.
+3. Pick the angle under **Cameras** on the control page, or press its number there. `/camera` changes to it.
+
+To switch inside OBS, add `http://localhost:8787/cameras` under Docks > Custom Browser Docks. For one OBS scene per angle, use `/camera?n=1`, `/camera?n=2` and so on.
+
+If the camera on screen drops out, another desk camera takes over until it returns. A phone that is tracking your face is only shown when you choose it.
 
 ### USB cable
 

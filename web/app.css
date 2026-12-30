@@ -67,3 +67,8 @@ button:disabled{opacity:.5;cursor:default}details h3{margin-top:14px;color:var(-
 .overlayform input:not([type=range]),.overlayform select,textarea{width:100%;color:var(--text)}.overlayform input[type=color]{height:36px;padding:4px}
 textarea{font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;resize:vertical}
 @media(max-width:820px){.overlaybody{grid-template-columns:minmax(0,1fr)}textarea{font-size:16px}}
+#cameras{display:grid;gap:10px;margin-bottom:22px}.cams{display:grid;gap:8px}
+.cams button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;text-align:left;min-height:42px}.cams span{overflow-wrap:anywhere;min-width:0}
+.cams button[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#0d2417;font-weight:600}
+.dock{padding:10px}.dock .cams{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.sendmode .camset{display:flex;gap:8px;align-items:end}.camset .field{flex:1;min-width:0}.phone.sendmode video.flip{transform:rotate(180deg)}

@@ -1,3 +1,4 @@
+import { cameraKeys, drawCameras } from '/cameras.js';
 import { HEADS, Puppet, SLOTS, TRIGGERS, activeAvatar, api, emptySlots, hasPictures, live, newAvatar, newConfig, newLayer, overlayOf } from '/puppet.js';
 import { sortFiles } from '/sort.js';
 import { qrcode } from '/lib/qrcode.mjs';
@@ -320,7 +321,8 @@ function draw() {
 for (const [id, w] of [['bywifi', 'wifi'], ['byusb', 'usb']]) $(id).onclick = () => { way = w; network(info); };
 $('ip').onchange = draw;
 const recheck = () => info && api('/api/info').then(network).catch(() => {});
-function media(sources) {
+function media(sources, live) {
+  $('cameras').hidden = !drawCameras($('cams'), sources, live);
   const on = [['mic', 'microphone'], ['cam', 'camera']].filter(([k]) => sources.some(s => s.kind === k)).map(([, t]) => t);
   $('live').hidden = !on.length; $('live').textContent = `Phone ${on.join(' and ')} live`;
 }
@@ -334,21 +336,21 @@ async function connect() {
     code.textContent = first.home + code.textContent;
     btn.onclick = async () => { await navigator.clipboard.writeText(code.textContent); btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
   }
-  updates(first.version);
+  updates(first.version); cameraKeys();
   floater.hidden = !first.canFloat; drawFloat();
   network(first);
 }
 try {
   await load(); await connect();
   live(m => {
-    if (m.type === 'hello') { recheck(); phone(m.phone); media(m.sources); float = m.float; drawFloat(); if (m.version !== version) saving.then(() => m.version > version && load()); }
+    if (m.type === 'hello') { recheck(); phone(m.phone); media(m.sources, m.live); float = m.float; drawFloat(); if (m.version !== version) saving.then(() => m.version > version && load()); }
     else if (m.type === 'state') saving.then(() => { if (m.version > version) { undo = []; load(); } });
     else if (m.type === 'pin') { if (pin !== m.id) { pin = m.id; render(); } }
     else if (m.type === 'face') { puppet.setFace(m.face); if (!$('status').classList.contains('on')) phone(true); }
     else if (m.type === 'phone') phone(m.on);
     else if (m.type === 'network') recheck();
     else if (m.type === 'float') { float = m.float; drawFloat(); }
-    else if (m.type === 'media') media(m.sources);
+    else if (m.type === 'media') media(m.sources, m.live);
     else if (m.type === 'offline') { phone(false); media([]); $('status').textContent = updating ? 'Updating…' : 'PNG Puppet is not running'; }
   });
 } catch (e) { document.querySelector('main').textContent = e.status === 401 ? 'Scan the QR code on your PC first.' : 'Could not load: ' + e.message; }

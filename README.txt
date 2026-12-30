@@ -1,4 +1,4 @@
-PNG PUPPET 1.6.0
+PNG PUPPET 1.7.0
 
 Start:  double-click PNG Puppet.exe and leave its window open.
         If Windows asks about network access, allow it on Private networks.
@@ -20,8 +20,10 @@ The stream overlay is your PNGtuber in a small square. Add text, a frame
 or a name tag under "Stream overlay" on the PNG Puppet page.
 For the phone sources, turn on Microphone or Camera under "Send to OBS" on the phone.
 To track your face with the sharper back camera, tap "Use back camera".
-A second phone can film your desk: scan the same QR code and choose
-"Use this phone as a camera only".
+Other phones can film your desk from different angles: scan the same QR code and
+choose "Use this phone as a camera only". Pick the angle under "Cameras" on the
+PNG Puppet page, or add http://localhost:8787/cameras in OBS under Docks > Custom
+Browser Docks. For one scene per angle use /camera?n=1, /camera?n=2 and so on.
 
 Always on top: press "Open floating window" on the PNG Puppet page to see only
 your PNGtuber above your other apps. Drag to move, scroll to resize. "Let clicks
