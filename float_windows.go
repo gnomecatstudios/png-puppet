@@ -26,6 +26,7 @@ const (
 	exToolWindow    = 0x00000080 // no taskbar button
 	exLayered       = 0x00080000
 	exNoActivate    = 0x08000000 // never takes the keyboard from a game
+	exNoSurface     = 0x00200000 // WS_EX_NOREDIRECTIONBITMAP: nothing solid behind the page
 	wmDestroy       = 0x0002
 	wmClose         = 0x0010
 	wmMouseActivate = 0x0021
@@ -105,7 +106,7 @@ func runFloat(dir string, through bool) {
 	setPos := user32.NewProc("SetWindowPos")
 	defProc := user32.NewProc("DefWindowProcW")
 	setStyle := user32.NewProc("SetWindowLongW")
-	baseStyle := uint32(exTopmost | exToolWindow | exNoActivate)
+	baseStyle := uint32(exTopmost | exToolWindow | exNoActivate | exNoSurface)
 	applyThrough := func(hwnd uintptr) {
 		style := baseStyle
 		if place.Through {
@@ -168,6 +169,7 @@ func runFloat(dir string, through bool) {
 	dwmapi.NewProc("DwmEnableBlurBehindWindow").Call(hwnd, uintptr(unsafe.Pointer(&blur)))
 	gdi32.NewProc("DeleteObject").Call(region)
 
+	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "00FFFFFF") // see-through from the start, not white
 	web = edge.NewChromium()
 	web.DataPath = filepath.Join(dir, "webview")
 	web.SetErrorCallback(func(err error) { answer("The floating window could not open: " + err.Error()) })
