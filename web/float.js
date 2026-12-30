@@ -1,3 +1,13 @@
+import { activeAvatar, hasPictures } from '/puppet.js';
+
+// A see-through window with nothing in it can't be seen, so say why it is empty,
+// and outline it for a moment when it opens.
+document.addEventListener('config', e => {
+  document.getElementById('empty').hidden = !!activeAvatar(e.detail)?.layers.some(hasPictures);
+});
+document.body.classList.add('found');
+setTimeout(() => document.body.classList.remove('found'), 4000);
+
 // Moving and resizing the floating window: drag it, or scroll on it.
 const tell = m => window.chrome?.webview?.postMessage(m);
 const root = document.documentElement;

@@ -31,6 +31,7 @@ const (
 	wmMouseActivate = 0x0021
 	wmThrough       = 0x8001 // WM_APP + 1
 	swpNoActivate   = 0x0010
+	swpShowWindow   = 0x0040
 	minFloat        = 120
 	maxFloat        = 2000
 )
@@ -55,10 +56,18 @@ func metric(i int) int {
 	return int(int32(r))
 }
 
+// visible tells whether the middle of the window is on a monitor. Monitors of
+// different sizes leave gaps in the desktop that nothing shows.
+func (p *floatPlace) visible() bool {
+	mid := uint64(uint32(p.X+p.Size/2)) | uint64(uint32(p.Y+p.Size/2))<<32 // a POINT, passed by value
+	m, _, _ := user32.NewProc("MonitorFromPoint").Call(uintptr(mid), 0)
+	return m != 0
+}
+
 // onScreen keeps the window where it can be reached, even if a monitor is gone.
 func (p *floatPlace) onScreen() {
 	x, y, w, h := metric(76), metric(77), metric(78), metric(79)
-	if p.Size == 0 { // first time: bottom right of the main screen
+	if p.Size == 0 || !p.visible() { // first time, or lost: bottom right of the main screen
 		p.Size = max(minFloat, metric(1)*2/5)
 		p.X, p.Y = metric(0)-p.Size-24, metric(1)-p.Size-64
 	}
@@ -163,7 +172,7 @@ func runFloat(dir string, through bool) {
 	web.DataPath = filepath.Join(dir, "webview")
 	web.SetErrorCallback(func(err error) { answer("The floating window could not open: " + err.Error()) })
 	move := func() {
-		setPos.Call(hwnd, ^uintptr(0), uintptr(place.X), uintptr(place.Y), uintptr(place.Size), uintptr(place.Size), swpNoActivate) // HWND_TOPMOST
+		setPos.Call(hwnd, ^uintptr(0), uintptr(place.X), uintptr(place.Y), uintptr(place.Size), uintptr(place.Size), swpNoActivate|swpShowWindow) // HWND_TOPMOST
 		web.NotifyParentWindowPositionChanged()
 	}
 	cursor := func() (p point) {

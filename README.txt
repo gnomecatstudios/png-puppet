@@ -1,4 +1,4 @@
-PNG PUPPET 1.5.0
+PNG PUPPET 1.5.1
 
 Start:  double-click PNG Puppet.exe and leave its window open.
         If Windows asks about network access, allow it on Private networks.
