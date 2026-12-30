@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,6 +33,7 @@ const (
 	wmMouseMove      = 0x0200
 	wmLButtonDown    = 0x0201
 	wmLButtonUp      = 0x0202
+	wmRButtonUp      = 0x0205
 	wmMouseWheel     = 0x020A
 	wmCaptureChanged = 0x0215
 	wmMouseLeave     = 0x02A3
@@ -195,6 +197,43 @@ func (f *floatWindow) resize(bigger bool) {
 	f.place.save(f.dir)
 }
 
+// menu is what a right-click shows. The main program carries out the choices.
+func (f *floatWindow) menu() {
+	home := "http://localhost:" + localPort
+	m, _, _ := user32.NewProc("CreatePopupMenu").Call()
+	add := func(id, flags uintptr, text string) {
+		t, _ := syscall.UTF16PtrFromString(text)
+		user32.NewProc("AppendMenuW").Call(m, flags, id, uintptr(unsafe.Pointer(t)))
+	}
+	add(1, 0, "Settings and phone (opens in your browser)")
+	add(2, 0, "Let clicks go through it")
+	add(0, 0x800, "") // a line
+	add(3, 0, "Hide PNGtuber")
+	var at point
+	user32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&at)))
+	// A menu needs a window that can take the keyboard, which this one never
+	// does, so it gets a hidden one of its own.
+	kind, _ := syscall.UTF16PtrFromString("STATIC")
+	owner, _, _ := user32.NewProc("CreateWindowExW").Call(exToolWindow|exTopmost, uintptr(unsafe.Pointer(kind)), 0, wsPopup, uintptr(at.X), uintptr(at.Y), 1, 1, 0, 0, 0, 0)
+	user32.NewProc("SetForegroundWindow").Call(owner)
+	pick, _, _ := user32.NewProc("TrackPopupMenu").Call(m, 0x100, uintptr(at.X), uintptr(at.Y), 0, owner, 0) // TPM_RETURNCMD
+	user32.NewProc("DestroyWindow").Call(owner)
+	user32.NewProc("DestroyMenu").Call(m)
+	set := func(body string) {
+		if r, err := http.Post(home+"/api/float", "application/json", strings.NewReader(body)); err == nil {
+			r.Body.Close()
+		}
+	}
+	switch pick {
+	case 1:
+		openBrowser(home)
+	case 2:
+		go set(`{"on":true,"through":true}`)
+	case 3:
+		go set(`{"on":false}`)
+	}
+}
+
 func (f *floatWindow) message(hwnd, msg, wp, lp uintptr) uintptr {
 	cursor := func() (p point) {
 		user32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&p)))
@@ -244,6 +283,9 @@ func (f *floatWindow) message(hwnd, msg, wp, lp uintptr) uintptr {
 	case wmLButtonUp:
 		user32.NewProc("ReleaseCapture").Call()
 		f.drop()
+		return 0
+	case wmRButtonUp:
+		f.menu()
 		return 0
 	case wmCaptureChanged:
 		f.drop()

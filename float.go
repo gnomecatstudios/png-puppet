@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -45,6 +46,22 @@ func (p floatPlace) save(dir string) {
 	writeFile(filepath.Join(dir, "float.json"), b)
 }
 
+// floatOff is a file that is there when the window was closed on purpose, so it
+// stays closed the next time PNG Puppet starts.
+func (a *app) floatOff() string { return filepath.Join(a.dir, "float-off") }
+
+// atStart decides what to open: the PNGtuber on the desktop, the settings page
+// in the browser, or both when there is no picture yet.
+func (a *app) atStart(can bool) (float, page bool) {
+	_, err := os.Stat(a.floatOff())
+	float = can && err != nil
+	var c *puppetConfig
+	json.Unmarshal(a.config, &c)
+	av := c.avatar()
+	ready := av != nil && slices.ContainsFunc(av.Layers, func(l puppetLayer) bool { return l.hasPictures() })
+	return float, !float || !ready
+}
+
 func (a *app) setFloat(w http.ResponseWriter, r *http.Request) {
 	var in floatState
 	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil {
@@ -57,6 +74,11 @@ func (a *app) setFloat(w http.ResponseWriter, r *http.Request) {
 	pipe := a.floatIn
 	a.mu.Unlock()
 	var err error
+	if in.On {
+		os.Remove(a.floatOff())
+	} else {
+		writeFile(a.floatOff(), nil)
+	}
 	switch {
 	case in.On && pipe == nil:
 		err = a.openFloat(in.Through)

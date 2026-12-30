@@ -168,7 +168,7 @@ func run() error {
 
 	fmt.Println("PNG Puppet " + appVersion + " is running.")
 	fmt.Println()
-	fmt.Println("  Control page:       ", home)
+	fmt.Println("  Settings:           ", home)
 	fmt.Println("  OBS browser source: ", home+"/stage")
 	fmt.Println("  OBS stream overlay: ", home+"/overlay")
 	fmt.Println("  OBS phone camera:   ", home+"/camera")
@@ -176,7 +176,27 @@ func run() error {
 	fmt.Println("  Your pictures:      ", dir)
 	fmt.Println()
 	fmt.Println("Leave this window open while you stream. Close it to stop.")
-	if !updated { // after an update the page that asked for it reloads itself
+	float, page := a.atStart(canFloat)
+	if float {
+		fmt.Println("Your PNGtuber is on your desktop. Right-click it for settings, or start PNG Puppet again.")
+		go func() {
+			a.floating.Lock()
+			defer a.floating.Unlock()
+			a.mu.Lock()
+			open, through := a.floatIn != nil, a.float.Through
+			a.mu.Unlock()
+			if open {
+				return
+			}
+			if err := a.openFloat(through); err != nil {
+				fmt.Println(err)
+				if !page && !updated {
+					openBrowser(home)
+				}
+			}
+		}()
+	}
+	if page && !updated { // after an update the page that asked for it reloads itself
 		openBrowser(home)
 	}
 	return <-errs

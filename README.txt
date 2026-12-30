@@ -1,6 +1,8 @@
-PNG PUPPET 1.6.0
+PNG PUPPET 1.7.0
 
-Start:  double-click PNG Puppet.exe and leave its window open.
+Start:  double-click PNG Puppet.exe and leave its window open. Your PNGtuber
+        appears on your desktop. Right-click it, or start PNG Puppet again, to
+        open the settings page in your browser.
         If Windows asks about network access, allow it on Private networks.
 Phone:  same Wi-Fi, scan the QR code, accept the certificate warning, Start camera.
 Cable:  instead of Wi-Fi, choose "USB cable" on the PNG Puppet page, plug the phone
@@ -23,8 +25,9 @@ To track your face with the sharper back camera, tap "Use back camera".
 A second phone can film your desk: scan the same QR code and choose
 "Use this phone as a camera only".
 
-Always on top: press "Open floating window" on the PNG Puppet page to see only
-your PNGtuber above your other apps. Drag to move, scroll to resize. "Let clicks
+Always on top: your PNGtuber floats above your other apps. Right-click it to hide
+it, and press "Open floating window" on the PNG Puppet page to get it back.
+Drag to move, scroll to resize. "Let clicks
 go through it" makes it ignore the mouse. Use games in borderless or windowed mode.
 
 Updating

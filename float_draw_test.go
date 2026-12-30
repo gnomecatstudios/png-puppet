@@ -87,3 +87,19 @@ func TestFloatIsSeeThrough(t *testing.T) {
 		t.Fatal("outline")
 	}
 }
+
+func TestAtStart(t *testing.T) {
+	a := &app{dir: t.TempDir(), config: []byte("null")}
+	want := func(can, float, page bool) {
+		t.Helper()
+		if f, p := a.atStart(can); f != float || p != page {
+			t.Errorf("window %v page %v, want %v %v", f, p, float, page)
+		}
+	}
+	want(true, true, true) // nothing to show yet, so help adding a picture
+	a.config = []byte(`{"avatars":[{"id":"a","layers":[{"slots":{"idle":["x"]}}]}],"active":"a"}`)
+	want(true, true, false)
+	want(false, false, true)
+	writeFile(a.floatOff(), nil) // closed on purpose
+	want(true, false, true)
+}

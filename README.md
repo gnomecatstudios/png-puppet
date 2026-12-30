@@ -19,7 +19,7 @@ go build -o "PNG Puppet.exe" .
 
 ## Use
 
-1. Run `PNG Puppet.exe` and leave its window open. If Windows asks about network access, allow it on private networks.
+1. Run `PNG Puppet.exe` and leave its window open. Your PNGtuber appears on your desktop, and the control page opens in your browser until you have added a picture. After that, right-click the PNGtuber and choose **Settings**, or start PNG Puppet again, to open the page. If Windows asks about network access, allow it on private networks.
 2. With the phone on the same Wi-Fi, scan the QR code. Accept the certificate warning (the PC makes its own certificate), then tap **Start camera**.
    To use a cable instead, choose **USB cable** on the control page, plug the phone in, and turn on USB tethering (Android) or Personal Hotspot (iPhone). The page then shows a code for the cable. See below.
 3. In OBS, add a Browser source for each of these you want:
@@ -44,7 +44,7 @@ The cable works through the phone's own tethering, so there is nothing to instal
 - While tethered, the PC may use the phone's mobile data. Keep the PC on its usual network. On Android, leave the phone's Wi-Fi on so it shares that instead. An iPhone always shares mobile data, and needs it turned on.
 - Face tracking uses the cable. If the phone's microphone or camera doesn't reach OBS that way, put the phone on the same Wi-Fi as well.
 
-To keep the PNGtuber in sight while you work or play, press **Open floating window** under **Always on top** on the control page. Drag it to move it and scroll on it to resize it. **Let clicks go through it** makes it ignore the mouse. Clicks beside the PNGtuber always reach what is underneath. Nothing extra needs to be installed. Games in exclusive full screen cover it, so use borderless or windowed mode.
+On Windows the PNGtuber floats above your other apps. To hide it, right-click it and choose **Hide PNGtuber**. It then stays hidden until you press **Open floating window** under **Always on top** on the control page. Drag it to move it and scroll on it to resize it. **Let clicks go through it** makes it ignore the mouse. Clicks beside the PNGtuber always reach what is underneath. Nothing extra needs to be installed. Games in exclusive full screen cover it, so use borderless or windowed mode.
 
 Pictures and settings are kept in `%APPDATA%\PNGPuppet`.
 
