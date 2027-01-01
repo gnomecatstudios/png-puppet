@@ -1,4 +1,4 @@
-PNG PUPPET 1.8.0
+PNG PUPPET 1.9.0
 
 Start:  double-click PNG Puppet.exe and leave its window open. Your PNGtuber
         appears on your desktop. Right-click it, or start PNG Puppet again, to
@@ -26,6 +26,9 @@ Other phones can film your desk from different angles: scan the same QR code and
 choose "Use this phone as a camera only". Pick the angle under "Cameras" on the
 PNG Puppet page, or add http://localhost:8787/cameras in OBS under Docks > Custom
 Browser Docks. For one scene per angle use /camera?n=1, /camera?n=2 and so on.
+On a camera-only phone, tap Landscape 16:9 for YouTube videos (source 1920 x 1080)
+or Portrait 9:16 for Shorts (source 1080 x 1920). If the picture comes out upside
+down, tap "Turn upside down".
 
 Always on top: your PNGtuber floats above your other apps. Right-click it to hide
 it, and press "Open floating window" on the PNG Puppet page to get it back.

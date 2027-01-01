@@ -71,4 +71,4 @@ textarea{font:inherit;background:var(--bg);border:1px solid var(--line);border-r
 .cams button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;text-align:left;min-height:42px}.cams span{overflow-wrap:anywhere;min-width:0}
 .cams button[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#0d2417;font-weight:600}
 .dock{padding:10px}.dock .cams{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
-.sendmode .camset{display:flex;gap:8px;align-items:end}.camset .field{flex:1;min-width:0}.phone.sendmode video.flip{transform:rotate(180deg)}
+.sendmode .camset{display:flex;gap:8px;align-items:end}.camset .field{flex:1;min-width:0}.camset button{flex:none}.camset .shape{flex:1}.sendmode p.camonly{display:block}

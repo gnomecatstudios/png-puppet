@@ -7,6 +7,8 @@
 <div class="panel">
   <div id="send" hidden><h2>Send to OBS</h2><div class="row"><button id="sendmic" aria-pressed="false">Microphone off</button><button id="sendcam" aria-pressed="false">Camera off</button><button id="flip" class="camonly">Switch camera</button></div>
     <div class="camonly camset"><label class="field">Name of this angle<input id="camname" maxlength="30" autocomplete="off" placeholder="Camera"></label><button id="camflip" aria-pressed="false">Turn upside down</button></div>
+    <div class="camonly camset" role="group" aria-label="Picture shape in OBS"><button id="landscape" class="shape" aria-pressed="false">Landscape 16:9</button><button id="portrait" class="shape" aria-pressed="false">Portrait 9:16</button></div>
+    <p class="hint camonly">Landscape fits YouTube videos, Portrait fits Shorts. With neither on, the picture follows how you hold the phone.</p>
     <p id="sendnote" class="hint" role="status"></p><a href="/phone" class="camonly">Back to face tracking</a></div>
   <span id="seen" class="seen track">Not tracking yet</span>
   <div id="chips" class="chips track"></div>

@@ -27,7 +27,9 @@ type source struct {
 	Slot int    `json:"slot,omitempty"` // its number, kept when it reconnects
 	Name string `json:"name,omitempty"`
 	Flip bool   `json:"flip,omitempty"` // upside down
-	Face bool   `json:"face,omitempty"` // also tracking a face, so it shows one
+	// landscape or portrait, or empty for whatever the phone sends
+	Shape string `json:"shape,omitempty"`
+	Face  bool   `json:"face,omitempty"` // also tracking a face, so it shows one
 }
 
 var pageID = regexp.MustCompile(`^[0-9a-f]{12}$`)
@@ -114,13 +116,20 @@ func cameraName(s string) string {
 	return string(r[:min(len(r), 30)])
 }
 
+func cameraShape(s string) string {
+	if s == "landscape" || s == "portrait" {
+		return s
+	}
+	return ""
+}
+
 // setMedia: a phone starts or stops offering its microphone or camera. For
 // microphones, the one started last is the one OBS uses.
 func (a *app) setMedia(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ID, Kind, Dev, Name    string
-		On, Flip, Face, Choose bool
-		Slot                   int
+		ID, Kind, Dev, Name, Shape string
+		On, Flip, Face, Choose     bool
+		Slot                       int
 	}
 	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil || (in.Kind != "mic" && in.Kind != "cam") ||
 		(in.Kind == "cam" && in.On && !pageID.MatchString(in.Dev)) {
@@ -144,6 +153,7 @@ func (a *app) setMedia(w http.ResponseWriter, r *http.Request) {
 				a.dropSource(old.ID, "cam") // the same phone reloaded its page
 			}
 			s.Slot, s.Name, s.Flip, s.Face = slot, cameraName(in.Name), in.Flip, in.Face
+			s.Shape = cameraShape(in.Shape)
 			if in.Choose {
 				a.want = slot
 			}
@@ -154,11 +164,11 @@ func (a *app) setMedia(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]int{"slot": slot})
 }
 
-// setCamera renames a camera or turns its picture, without reconnecting it.
+// setCamera renames a camera or changes how its picture is turned, without reconnecting it.
 func (a *app) setCamera(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ID, Name string
-		Flip     bool
+		ID, Name, Shape string
+		Flip            bool
 	}
 	if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil {
 		fail(w, 400, "bad data")
@@ -168,7 +178,7 @@ func (a *app) setCamera(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	for i := range a.sources {
 		if s := &a.sources[i]; s.ID == in.ID && s.Kind == "cam" {
-			s.Name, s.Flip = cameraName(in.Name), in.Flip
+			s.Name, s.Flip, s.Shape = cameraName(in.Name), in.Flip, cameraShape(in.Shape)
 			a.sendSources()
 		}
 	}

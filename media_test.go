@@ -50,3 +50,11 @@ func TestSlots(t *testing.T) {
 		}
 	}
 }
+
+func TestCameraShape(t *testing.T) {
+	for in, want := range map[string]string{"landscape": "landscape", "portrait": "portrait", "": "", "round": ""} {
+		if got := cameraShape(in); got != want {
+			t.Errorf("%q gave %q, want %q", in, got, want)
+		}
+	}
+}
