@@ -72,3 +72,6 @@ textarea{font:inherit;background:var(--bg);border:1px solid var(--line);border-r
 .cams button[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#0d2417;font-weight:600}
 .dock{padding:10px}.dock .cams{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .sendmode .camset{display:flex;gap:8px;align-items:end}.camset .field{flex:1;min-width:0}.camset button{flex:none}.camset .shape{flex:1}.sendmode p.camonly{display:block}
+.end{border-color:#ff8d8d;color:#ffb3b3}.end.sure{background:#ff8d8d;border-color:#ff8d8d;color:#330b0b;font-weight:600}
+.endnote{padding:10px 24px;background:var(--panel);border-bottom:1px solid var(--line)}.phone .endnote{padding:10px 16px}.phone .end{min-height:44px;flex:none}
+.dock .end{width:100%;min-height:42px;margin-bottom:10px}.dock .endnote{padding:10px;margin-bottom:10px;border:0;border-radius:7px}

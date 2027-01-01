@@ -1,4 +1,5 @@
 import { cameraKeys, drawCameras } from '/cameras.js';
+import { endStream } from '/endstream.js';
 import { HEADS, Puppet, SLOTS, TRIGGERS, activeAvatar, api, emptySlots, hasPictures, live, newAvatar, newConfig, newLayer, overlayOf } from '/puppet.js';
 import { sortFiles } from '/sort.js';
 import { qrcode } from '/lib/qrcode.mjs';
@@ -342,7 +343,9 @@ async function connect() {
 }
 try {
   await load(); await connect();
+  const ending = endStream($('end'), $('endnote'));
   live(m => {
+    ending(m);
     if (m.type === 'hello') { recheck(); phone(m.phone); media(m.sources, m.live); float = m.float; drawFloat(); if (m.version !== version) saving.then(() => m.version > version && load()); }
     else if (m.type === 'state') saving.then(() => { if (m.version > version) { undo = []; load(); } });
     else if (m.type === 'pin') { if (pin !== m.id) { pin = m.id; render(); } }

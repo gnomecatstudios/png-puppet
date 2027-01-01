@@ -82,6 +82,8 @@ type app struct {
 	live     int            // camera number /camera shows, 0 for none
 	want     int            // the one last chosen, shown again when it comes back
 
+	lastObs obsState // as last sent to the pages
+
 	updating sync.Mutex
 
 	floating sync.Mutex
@@ -325,6 +327,8 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("POST /api/signal", a.signal)
 	m.HandleFunc("POST /api/camera", a.setCamera)
 	m.HandleFunc("POST /api/live", a.setLive)
+	m.HandleFunc("POST /api/obs", pcOnly(a.setObs))
+	m.HandleFunc("POST /api/obs/end", a.endStream)
 	m.HandleFunc("GET /api/update", pcOnly(a.checkUpdate))
 	m.HandleFunc("POST /api/update", pcOnly(a.installLatest))
 	m.HandleFunc("POST /api/update/file", pcOnly(a.installFile))
@@ -490,12 +494,13 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 		old.id = "" // the same page reconnected
 	}
 	a.subs[c] = true
-	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources, "live": a.live, "float": a.float})
+	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources, "live": a.live, "float": a.float, "obs": a.obs()})
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		delete(a.subs, c)
+		a.sendObs()
 		if c.id != "" && a.dropSource(c.id, "") {
 			a.sendSources()
 		}

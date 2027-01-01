@@ -1,3 +1,4 @@
+import { endStream } from '/endstream.js';
 import { HEADS, Puppet, TRIGGERS, activeAvatar, api, hasPictures } from '/puppet.js';
 import { Sender, listen, me } from '/rtc.js';
 import { sideways, turn } from '/turn.js';
@@ -318,7 +319,9 @@ try {
   status(false, 'Paired with your PC');
   message('Prop the phone up facing you and look at the screen with a relaxed face.', 'Start camera');
   sendFaces();
+  const ending = endStream($('end'), $('endnote'));
   listen('send', m => {
+    ending(m);
     if (m.type === 'hello') { sender.hello(m.sources); tally(m); }
     else if (m.type === 'media') tally(m);
     else if (m.type === 'signal') sender.signal(m.from, m.data).catch(() => {});

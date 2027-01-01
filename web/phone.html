@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PNG Puppet camera</title><link rel="stylesheet" href="/puppet.css"><link rel="stylesheet" href="/app.css">
 <body class="phone">
-<header><span id="status" class="status">Not connected</span><a href="/">Edit</a></header>
+<header><span id="status" class="status">Not connected</span><button id="end" class="end" hidden>End stream</button><a href="/">Edit</a></header>
+<p id="endnote" class="endnote" role="status" hidden></p>
 <div id="view"><div id="puppet"></div><video id="cam" playsinline muted hidden></video>
   <div id="msg"><p id="msgtext">Connecting to your PC…</p><button id="start" class="main" hidden>Start camera</button><button id="sendonly" hidden>Use this phone as a camera only</button></div></div>
 <div class="panel">
