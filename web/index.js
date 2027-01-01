@@ -294,7 +294,7 @@ function drawFloat(busy) {
     h('label', { className: 'check' }, h('input', { type: 'checkbox', disabled: !!busy, checked: float.through, onchange: e => {
       if (float.on) set({ on: true, through: e.target.checked }); else float.through = e.target.checked;
     } }), 'Let clicks go through it'),
-    h('p', { className: 'hint' }, float.on && float.through ? 'Untick this to move or resize it.' : 'Shows only your PNGtuber, above your other apps. Drag it to move it, scroll on it to resize it.'));
+    h('p', { className: 'hint' }, float.on && float.through ? 'Untick this to move, resize or right-click it.' : 'Shows only your PNGtuber, above your other apps. It opens by itself when PNG Puppet starts, unless you close it here. Drag it to move it, scroll on it to resize it, right-click it for its menu.'));
 }
 
 /* ---------- phone connection ---------- */
