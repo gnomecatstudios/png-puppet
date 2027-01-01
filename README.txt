@@ -1,4 +1,4 @@
-PNG PUPPET 1.9.0
+PNG PUPPET 1.9.1
 
 Start:  double-click PNG Puppet.exe and leave its window open. Your PNGtuber
         appears on your desktop. Right-click it, or start PNG Puppet again, to

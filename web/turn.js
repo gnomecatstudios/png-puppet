@@ -2,9 +2,10 @@
 // shape is landscape (16:9, a YouTube video), portrait (9:16, a YouTube Short) or ''
 // for whatever the phone sends. A phone with its rotation locked sends a sideways
 // picture, so one of the wrong shape gets a quarter turn. Anything beyond the shape is cut off.
+export const sideways = ({ videoWidth: w, videoHeight: h }, shape) => !!shape && w !== h && (w > h) !== (shape === 'landscape');
 export function turn(video, { flip = false, shape = '' } = {}) {
-  const { videoWidth: w, videoHeight: h, style } = video, box = video.parentElement;
-  const quarter = !!shape && w !== h && (w > h) !== (shape === 'landscape');
+  const { style } = video, box = video.parentElement;
+  const quarter = sideways(video, shape);
   if (shape) {
     const W = box.clientWidth, H = box.clientHeight, ratio = shape === 'landscape' ? 16 / 9 : 9 / 16;
     const fw = Math.min(W, H * ratio), fh = fw / ratio, [vw, vh] = quarter ? [fh, fw] : [fw, fh];
