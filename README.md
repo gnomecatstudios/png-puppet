@@ -48,6 +48,14 @@ To switch inside OBS, add `http://localhost:8787/cameras` under Docks > Custom B
 
 If the camera on screen drops out, another desk camera takes over until it returns. A phone that is tracking your face is only shown when you choose it.
 
+### End the stream
+
+In OBS, open the properties of your PNGtuber or stream overlay source and set **Page permissions** to **Full access to OBS**. While OBS is streaming, an **End stream** button then works on the control page, on the phone and in the camera switcher. Press it twice to end the stream.
+
+The source has to stay loaded, so leave **Shutdown source when not visible** off. Full access lets that page control OBS, so only give it to PNG Puppet's own address.
+
+Any phone paired with PNG Puppet can end the stream. To make phones enter a password first, set one under **Password to end the stream** on the control page. The PC never needs it, so if you forget it, set a new one there.
+
 ### USB cable
 
 The cable works through the phone's own tethering, so there is nothing to install on the phone. Some things to know:

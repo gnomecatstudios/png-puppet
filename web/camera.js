@@ -1,5 +1,6 @@
 // The OBS camera source. /camera shows whichever camera is switched on screen,
 // /camera?n=2 always shows camera 2.
+import { obsMessage } from '/obs.js';
 import { Receiver, listen } from '/rtc.js';
 import { turn } from '/turn.js';
 const fixed = +new URLSearchParams(location.search).get('n') || 0;
@@ -34,6 +35,7 @@ function update(sources, live) {
 }
 addEventListener('resize', () => { for (const v of [shown, next]) if (v) pose(v); });
 listen('watch', m => {
+  obsMessage(m);
   if (m.type === 'hello' || m.type === 'media') update(m.sources, m.live);
   else if (m.type === 'signal') for (const v of [shown, next]) v?.rx.signal(m.from, m.data).catch(() => v.rx.retry(1000));
 });

@@ -17,6 +17,7 @@ import (
 type sub struct {
 	ch       chan []byte
 	id, role string
+	obs      obsState // only from pages inside OBS
 }
 
 type source struct {

@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PNG Puppet</title><link rel="stylesheet" href="/puppet.css"><link rel="stylesheet" href="/app.css">
-<header><h1>PNG Puppet</h1><span id="status" class="status">Phone not connected</span><span id="live" class="status on" hidden></span><button id="update" class="main" hidden></button><a id="back" href="/phone" hidden>Back to camera</a></header>
+<header><h1>PNG Puppet</h1><span id="status" class="status">Phone not connected</span><span id="live" class="status on" hidden></span><button id="end" class="end" hidden>End stream</button><button id="update" class="main" hidden></button><a id="back" href="/phone" hidden>Back to camera</a></header>
+<p id="endnote" class="endnote" role="status" hidden></p>
 <main>
   <aside>
     <section id="cameras" hidden><h2>Cameras</h2><div id="cams" class="cams" role="group" aria-label="Camera on screen"></div><p class="hint">Click one to show it in OBS, or press its number.</p></section>
@@ -27,6 +28,7 @@
         <p>In OBS, add a <b>Browser</b> source for each of these you want.</p>
         <h3>PNGtuber</h3><p>1000 wide, 1000 high. The background is transparent.</p>
         <div class="copy"><code>/stage</code><button>Copy</button></div>
+        <h3>End the stream from here</h3><p>In the properties of the PNGtuber or stream overlay source, set <b>Page permissions</b> to <b>Full access to OBS</b>. While OBS is streaming, an <b>End stream</b> button then works on this page, on the phone and in the camera switcher. Leave “Shutdown source when not visible” off for that source.</p>
         <h3>Stream overlay</h3><p>400 wide, 400 high. Your PNGtuber in a small square. You can add text, a frame or a name tag under “Stream overlay” on this page. Use it instead of the PNGtuber source.</p>
         <div class="copy"><code>/overlay</code><button>Copy</button></div>
         <h3>Phone camera</h3><p>1920 wide, 1080 high. Put it below the PNGtuber in the source list to use it as the background.</p>
@@ -38,6 +40,9 @@
         <div class="copy"><code>/mic</code><button>Copy</button></div>
         <p>Then turn on Microphone or Camera under “Send to OBS” on the phone. If they don't arrive over a USB cable, put the phone on the same Wi-Fi as well. To film your desk while your face is tracked, scan the QR code with another phone and choose “Use this phone as a camera only”. Add as many as you like.</p>
         <p>Start PNG Puppet before OBS. If the source is blank, refresh it in its properties.</p></details>
+      <details id="endpass"><summary>Password to end the stream</summary>
+        <p id="passtext" role="status"></p>
+        <form id="passform" class="row"><input id="password" type="password" maxlength="100" required autocomplete="new-password" aria-label="New password" placeholder="New password"><button>Save</button><button id="nopass" type="button" hidden>Remove</button></form></details>
       <details id="updates"><summary>Updates</summary>
         <p id="updatetext" role="status"></p>
         <div class="row"><button id="check">Check for updates</button><button id="fromfile">Install from a file</button></div>
