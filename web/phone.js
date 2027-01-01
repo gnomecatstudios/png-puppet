@@ -1,6 +1,6 @@
 import { HEADS, Puppet, TRIGGERS, activeAvatar, api, hasPictures } from '/puppet.js';
 import { Sender, listen, me } from '/rtc.js';
-import { turn } from '/turn.js';
+import { sideways, turn } from '/turn.js';
 import { FaceLandmarker, FilesetResolver } from '/lib/vision_bundle.mjs';
 
 const $ = id => document.getElementById(id);
@@ -8,7 +8,7 @@ const puppet = new Puppet($('puppet')), video = $('cam');
 let config, version = 0, pin = '', marker, running = false, face = { on: false }, base = null, wantBase = false;
 let audio, analyser, micStream, stream, lock, mode = '', facing = 'environment', camOn = false, micOn = false, confirmUntil = 0;
 
-const prefs = { source: 'mouth', gate: 35, sens: 100, turn: 16, showcam: true, sendmic: false, back: false, dev: '', slot: 0, camname: '', camflip: false, camshape: '' };
+const prefs = { source: 'mouth', gate: 35, sens: 100, turn: 16, showcam: true, sendmic: false, back: false, dev: '', slot: 0, camname: '', camflip: false, camshape: '', autoturn: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('prefs') || '{}')); } catch {}
 // Each camera sees you from its own angle, so each keeps its own normal face.
 const faceKey = () => prefs.back ? 'face-back' : 'face';
@@ -137,7 +137,7 @@ async function startSending() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser blocked the camera. Open the page in Safari or Chrome.');
     await openCamera();
     message(''); video.hidden = false; $('send').hidden = false;
-    awake(); showSending(); describe(); status(true, 'Connected to your PC');
+    awake(); showSending(); tellCamera(); status(true, 'Connected to your PC');
   } catch (e) { cameraFailed(e); }
 }
 function cameraFailed(e) {
@@ -159,26 +159,46 @@ async function restartMic() {
 }
 
 /* ---------- sending sound and video to OBS ---------- */
-const sender = new Sender(showSending, kind => kind === 'cam' ? { dev: prefs.dev, slot: prefs.slot, name: prefs.camname, flip: mode === 'send' && prefs.camflip, shape: mode === 'send' ? prefs.camshape : '', face: mode === 'track' } : null);
+const sender = new Sender(showSending, kind => kind === 'cam' ? { dev: prefs.dev, slot: prefs.slot, name: prefs.camname, flip: mode === 'send' && flipped(), shape: mode === 'send' ? prefs.camshape : '', face: mode === 'track' } : null);
 sender.onslot = (kind, slot) => { if (kind === 'cam' && slot) { prefs.slot = slot; keep('prefs', prefs); $('camname').placeholder = `Camera ${slot}`; } };
 let onScreen = false;
 function tally(m) {
   onScreen = m.sources.some(s => s.id === me && s.kind === 'cam' && s.slot === m.live);
   if (mode === 'send') status(true, onScreen ? 'On screen in OBS' : 'Connected, not on screen');
 }
-const pose = () => turn(video, mode === 'send' ? { flip: prefs.camflip, shape: prefs.camshape } : {});
-video.onresize = pose; addEventListener('resize', pose);
+// A sideways picture gets a clockwise quarter turn, which is upside down when the phone
+// lies on its other side. The tilt sensor says which side is up: 1 right, -1 left, 0 unknown.
+let upSide = 0, toldFlip = null;
+const flipped = () => prefs.camflip !== (sideways(video, prefs.camshape) && upSide === (facing === 'user' ? -1 : 1));
+function tilted({ beta, gamma }) {
+  if (beta === null || gamma === null) return;
+  const x = -Math.cos(beta / DEG) * Math.sin(gamma / DEG);
+  if (Math.abs(x) < .4 || Math.sign(x) === upSide) return; // upright or aimed straight down: keep the last answer
+  upSide = Math.sign(x);
+  // An upside down setting from before this was automatic would now undo it.
+  if (!prefs.autoturn) { prefs.autoturn = true; prefs.camflip = false; }
+  tellCamera();
+}
+// iPhones only ask for the sensor during a tap, so call this first in a click.
+let sensing = false;
+async function senseTilt() {
+  if (sensing || !window.DeviceOrientationEvent) return;
+  try { if (await DeviceOrientationEvent.requestPermission?.() === 'denied') return; } catch { return; }
+  if (!sensing) { sensing = true; addEventListener('deviceorientation', tilted); }
+}
+const pose = () => turn(video, mode === 'send' ? { flip: flipped(), shape: prefs.camshape } : {});
+video.onresize = () => { pose(); if (mode === 'send' && toldFlip !== null && toldFlip !== flipped()) tellCamera(); }; addEventListener('resize', pose);
 function describe() {
   $('camflip').setAttribute('aria-pressed', String(prefs.camflip));
   for (const s of ['landscape', 'portrait']) $(s).setAttribute('aria-pressed', String(prefs.camshape === s));
   pose();
 }
 $('camname').value = prefs.camname;
-const tellCamera = () => { keep('prefs', prefs); describe(); if (camOn) api('/api/camera', 'POST', { id: me, name: prefs.camname, flip: prefs.camflip, shape: prefs.camshape }).catch(() => {}); };
+const tellCamera = () => { keep('prefs', prefs); describe(); toldFlip = flipped(); if (camOn) api('/api/camera', 'POST', { id: me, name: prefs.camname, flip: mode === 'send' && toldFlip, shape: prefs.camshape }).catch(() => {}); };
 $('camname').onchange = () => { prefs.camname = $('camname').value.trim(); tellCamera(); };
 $('camflip').onclick = () => { prefs.camflip = !prefs.camflip; tellCamera(); };
 // Tapping the one that is on goes back to following the phone.
-for (const s of ['landscape', 'portrait']) $(s).onclick = () => { prefs.camshape = prefs.camshape === s ? '' : s; tellCamera(); };
+for (const s of ['landscape', 'portrait']) $(s).onclick = () => { senseTilt(); prefs.camshape = prefs.camshape === s ? '' : s; tellCamera(); };
 function showSending(note) {
   for (const [id, name, on] of [['sendmic', 'Microphone', micOn], ['sendcam', 'Camera', camOn]]) {
     $(id).textContent = `${name} ${on ? 'live' : 'off'}`; $(id).setAttribute('aria-pressed', String(on));
@@ -207,9 +227,9 @@ $('sendmic').onclick = async () => { await toggleMic(); if (mode === 'track') { 
 $('sendcam').onclick = toggleCam;
 $('flip').onclick = async () => {
   facing = facing === 'user' ? 'environment' : 'user';
-  try { await openCamera(); } catch (e) { cameraFailed(e); }
+  try { await openCamera(); tellCamera(); } catch (e) { cameraFailed(e); }
 };
-$('sendonly').onclick = startSending;
+$('sendonly').onclick = async () => { await senseTilt(); startSending(); };
 async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch {} }
 
 let lastFrame = -1, seen = 0, steady = 0;
