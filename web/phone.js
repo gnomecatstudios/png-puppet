@@ -186,12 +186,50 @@ async function senseTilt() {
   try { if (await DeviceOrientationEvent.requestPermission?.() === 'denied') return; } catch { return; }
   if (!sensing) { sensing = true; addEventListener('deviceorientation', tilted); }
 }
-const pose = () => turn(video, mode === 'send' ? { flip: flipped(), shape: prefs.camshape } : {});
-video.onresize = () => { pose(); if (mode === 'send' && toldFlip !== null && toldFlip !== flipped()) tellCamera(); }; addEventListener('resize', pose);
+function pose() {
+  const box = video.parentElement, turned = sideways(video, prefs.camshape);
+  // Full screen on a phone with its rotation locked: the picture as it comes already is
+  // the right way up for someone holding the phone sideways, and it fits the screen.
+  if (full && video.videoWidth > video.videoHeight === box.clientWidth > box.clientHeight) turn(video, { flip: prefs.camflip && !turned });
+  else turn(video, mode === 'send' ? { flip: flipped(), shape: prefs.camshape } : {});
+}
+
+/* ---------- landscape fills the screen ---------- */
+let full = false, wasShape = false, wasHeld = false;
+// Asks the screen, not the page, because an open keyboard can make the page wider than tall.
+const heldSideways = () => screen.orientation ? screen.orientation.type.startsWith('landscape') : matchMedia('(orientation: landscape)').matches;
+function setFull(on) {
+  full = on;
+  document.body.classList.toggle('full', on);
+  $('fill').textContent = on ? '✕' : 'Full screen'; $('fill').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+  // Also hides the browser's own bars where the browser can. iPhones can't, so the picture just fills the page.
+  const root = document.documentElement;
+  if (on && !document.fullscreenElement) root.requestFullscreen?.({ navigationUI: 'hide' }).then(() => { if (!full) document.exitFullscreen().catch(() => {}); }, () => {});
+  else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  pose();
+}
+// Fills when Landscape is tapped or the phone is turned sideways. Once left, it stays left until either happens again.
+function fit() {
+  const shape = mode === 'send' && prefs.camshape === 'landscape', held = mode === 'send' && prefs.camshape !== 'portrait' && heldSideways();
+  const enter = shape && !wasShape || held && !wasHeld;
+  wasShape = shape; wasHeld = held; $('fill').hidden = !shape && !held;
+  if (enter && !full) setFull(true); else if (full && !shape && !held) setFull(false); else pose();
+}
+$('fill').onclick = () => setFull(!full);
+document.addEventListener('fullscreenchange', () => { if (full && !document.fullscreenElement) setFull(false); }); // the phone's own back gesture
+addEventListener('keydown', e => { if (full && e.key === 'Escape') setFull(false); });
+// Any direction counts, because up is sideways to the page when the rotation is locked.
+let swipe = null;
+$('view').addEventListener('pointerdown', e => { swipe = e.isPrimary ? [e.clientX, e.clientY] : null; });
+$('view').addEventListener('pointerup', e => {
+  if (full && swipe && e.isPrimary && Math.hypot(e.clientX - swipe[0], e.clientY - swipe[1]) > 50) setFull(false);
+  swipe = null;
+});
+video.onresize = () => { pose(); if (mode === 'send' && toldFlip !== null && toldFlip !== flipped()) tellCamera(); }; addEventListener('resize', fit);
 function describe() {
   $('camflip').setAttribute('aria-pressed', String(prefs.camflip));
   for (const s of ['landscape', 'portrait']) $(s).setAttribute('aria-pressed', String(prefs.camshape === s));
-  pose();
+  fit();
 }
 $('camname').value = prefs.camname;
 const tellCamera = () => { keep('prefs', prefs); describe(); toldFlip = flipped(); if (camOn) api('/api/camera', 'POST', { id: me, name: prefs.camname, flip: mode === 'send' && toldFlip, shape: prefs.camshape }).catch(() => {}); };

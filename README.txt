@@ -28,7 +28,8 @@ PNG Puppet page, or add http://localhost:8787/cameras in OBS under Docks > Custo
 Browser Docks. For one scene per angle use /camera?n=1, /camera?n=2 and so on.
 On a camera-only phone, tap Landscape 16:9 for YouTube videos (source 1920 x 1080)
 or Portrait 9:16 for Shorts (source 1080 x 1920). If the picture comes out upside
-down, tap "Turn upside down".
+down, tap "Turn upside down". Landscape fills the phone's screen: swipe or tap the
+X to get the buttons back.
 
 Always on top: your PNGtuber floats above your other apps. Right-click it to hide
 it, and press "Open floating window" on the PNG Puppet page to get it back.
