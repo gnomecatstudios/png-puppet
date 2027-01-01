@@ -41,7 +41,7 @@ For the phone sources, turn on Microphone or Camera under **Send to OBS** on the
 One phone can track your face while others film your desk from different angles.
 
 1. On the first phone, tap **Start camera** and leave Camera off under **Send to OBS**.
-2. On each other phone, scan the same QR code and tap **Use this phone as a camera only**. Give the angle a name, and use **Turn upside down** if needed. Each phone keeps its number.
+2. On each other phone, scan the same QR code and tap **Use this phone as a camera only**. Give the angle a name, and use **Turn upside down** if needed. Each phone keeps its number. In landscape the picture fills the phone's screen. Swipe or tap ✕ to get the buttons back.
 3. Pick the angle under **Cameras** on the control page, or press its number there. `/camera` changes to it.
 
 To switch inside OBS, add `http://localhost:8787/cameras` under Docks > Custom Browser Docks. For one OBS scene per angle, use `/camera?n=1`, `/camera?n=2` and so on.
