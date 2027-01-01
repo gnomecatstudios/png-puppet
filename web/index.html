@@ -40,6 +40,9 @@
         <div class="copy"><code>/mic</code><button>Copy</button></div>
         <p>Then turn on Microphone or Camera under “Send to OBS” on the phone. If they don't arrive over a USB cable, put the phone on the same Wi-Fi as well. To film your desk while your face is tracked, scan the QR code with another phone and choose “Use this phone as a camera only”. Add as many as you like.</p>
         <p>Start PNG Puppet before OBS. If the source is blank, refresh it in its properties.</p></details>
+      <details id="endpass"><summary>Password to end the stream</summary>
+        <p id="passtext" role="status"></p>
+        <form id="passform" class="row"><input id="password" type="password" maxlength="100" required autocomplete="new-password" aria-label="New password" placeholder="New password"><button>Save</button><button id="nopass" type="button" hidden>Remove</button></form></details>
       <details id="updates"><summary>Updates</summary>
         <p id="updatetext" role="status"></p>
         <div class="row"><button id="check">Check for updates</button><button id="fromfile">Install from a file</button></div>

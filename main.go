@@ -84,6 +84,13 @@ type app struct {
 
 	lastObs obsState // as last sent to the pages
 
+	endPass string // the saved password for ending the stream, hashed
+	locked  bool   // whether there is one
+
+	passing sync.Mutex // held while a password is checked or set, before mu
+	wrong   int
+	wrongAt time.Time
+
 	updating sync.Mutex
 
 	floating sync.Mutex
@@ -247,6 +254,9 @@ func (a *app) load() error {
 			return err
 		}
 	}
+	if err := a.loadPassword(); err != nil {
+		return err
+	}
 	b, err := os.ReadFile(filepath.Join(a.dir, "puppet.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		a.config = json.RawMessage("null")
@@ -329,6 +339,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("POST /api/live", a.setLive)
 	m.HandleFunc("POST /api/obs", pcOnly(a.setObs))
 	m.HandleFunc("POST /api/obs/end", a.endStream)
+	m.HandleFunc("POST /api/obs/password", pcOnly(a.setPassword))
 	m.HandleFunc("GET /api/update", pcOnly(a.checkUpdate))
 	m.HandleFunc("POST /api/update", pcOnly(a.installLatest))
 	m.HandleFunc("POST /api/update/file", pcOnly(a.installFile))
@@ -494,7 +505,7 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 		old.id = "" // the same page reconnected
 	}
 	a.subs[c] = true
-	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources, "live": a.live, "float": a.float, "obs": a.obs()})
+	first, _ := json.Marshal(map[string]any{"type": "hello", "version": a.version, "pin": a.pin, "phone": a.phoneOn, "sources": a.sources, "live": a.live, "float": a.float, "obs": a.obs(), "locked": a.locked})
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()

@@ -1,4 +1,4 @@
-PNG PUPPET 1.10.0
+PNG PUPPET 1.11.0
 
 Start:  double-click PNG Puppet.exe and leave its window open. Your PNGtuber
         appears on your desktop. Right-click it, or start PNG Puppet again, to
@@ -33,7 +33,8 @@ down, tap "Turn upside down".
 End the stream: in OBS, open the properties of your PNGtuber or stream overlay
 source and set "Page permissions" to "Full access to OBS". While OBS is streaming,
 "End stream" then works on the PNG Puppet page, on the phone and in the camera
-switcher. Press it twice to end the stream.
+switcher. Press it twice to end the stream. To make phones enter a password
+first, set one under "Password to end the stream" on the PNG Puppet page.
 
 Always on top: your PNGtuber floats above your other apps. Right-click it to hide
 it, and press "Open floating window" on the PNG Puppet page to get it back.

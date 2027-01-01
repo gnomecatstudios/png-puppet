@@ -282,6 +282,15 @@ function updates(current) {
   check(true);
 }
 
+/* ---------- password to end the stream ---------- */
+function drawPassword(locked) {
+  $('passtext').textContent = locked ? 'Phones have to enter your password to end the stream. This PC never needs it. To change it, type a new one.' : 'Any phone you connected can end the stream. Set a password if phones should enter it first. This PC never needs it.';
+  $('nopass').hidden = !locked;
+}
+const setPassword = (password, done) => attempt(async () => { await api('/api/obs/password', 'POST', { password }); $('password').value = ''; toast(done); });
+$('passform').onsubmit = e => { e.preventDefault(); setPassword($('password').value, 'Password saved.'); };
+$('nopass').onclick = () => setPassword('', 'Password removed.');
+
 /* ---------- floating window ---------- */
 let float = { on: false, through: false };
 function drawFloat(busy) {
@@ -346,6 +355,7 @@ try {
   const ending = endStream($('end'), $('endnote'));
   live(m => {
     ending(m);
+    if ('locked' in m) drawPassword(m.locked);
     if (m.type === 'hello') { recheck(); phone(m.phone); media(m.sources, m.live); float = m.float; drawFloat(); if (m.version !== version) saving.then(() => m.version > version && load()); }
     else if (m.type === 'state') saving.then(() => { if (m.version > version) { undo = []; load(); } });
     else if (m.type === 'pin') { if (pin !== m.id) { pin = m.id; render(); } }

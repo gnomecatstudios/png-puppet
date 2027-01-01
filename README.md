@@ -52,7 +52,9 @@ If the camera on screen drops out, another desk camera takes over until it retur
 
 In OBS, open the properties of your PNGtuber or stream overlay source and set **Page permissions** to **Full access to OBS**. While OBS is streaming, an **End stream** button then works on the control page, on the phone and in the camera switcher. Press it twice to end the stream.
 
-The source has to stay loaded, so leave **Shutdown source when not visible** off. Full access lets that page control OBS, so only give it to PNG Puppet's own address. Any phone paired with PNG Puppet can end the stream.
+The source has to stay loaded, so leave **Shutdown source when not visible** off. Full access lets that page control OBS, so only give it to PNG Puppet's own address.
+
+Any phone paired with PNG Puppet can end the stream. To make phones enter a password first, set one under **Password to end the stream** on the control page. The PC never needs it, so if you forget it, set a new one there.
 
 ### USB cable
 

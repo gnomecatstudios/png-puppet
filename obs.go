@@ -29,7 +29,7 @@ func (a *app) obs() (all obsState) { // a.mu held
 func (a *app) sendObs() { // a.mu held
 	if now := a.obs(); now != a.lastObs {
 		a.lastObs = now
-		a.send(map[string]any{"type": "obs", "obs": now})
+		a.send(map[string]any{"type": "obs", "obs": now, "locked": a.locked})
 	}
 }
 
@@ -58,6 +58,9 @@ func (a *app) setObs(w http.ResponseWriter, r *http.Request) {
 // endStream asks one page inside OBS to end the stream. The page reports back
 // through setObs once OBS has stopped.
 func (a *app) endStream(w http.ResponseWriter, r *http.Request) {
+	if !a.mayEnd(w, r) {
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	b, _ := json.Marshal(map[string]string{"type": "endstream"})
